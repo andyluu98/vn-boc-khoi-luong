@@ -67,6 +67,8 @@ def goi_y_ma(*ten: str, so_luong: int = 3) -> None:
         for g in kq["goi_y"]:
             thuoc = f" < {g['thuoc'][0]}" if g["thuoc"] else ""
             print(f"  {g['ma_hieu']} {g['ten']}{thuoc} ({g['don_vi_dinh_muc']}; {g['nguon']})")
+            for c in g["gom_ma"][:6]:
+                print(f"      {c}")
 
 
 class DuAn:

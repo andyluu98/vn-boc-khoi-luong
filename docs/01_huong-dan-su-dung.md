@@ -122,6 +122,6 @@ Kiểm thử trên bộ bản vẽ mẫu có đáp án (`tests/ban_ve_mau.py`): 
 - Nét tường được chọn theo độ dày nét. PDF xuất mọi nét cùng độ dày thì phòng có thể vỡ vụn (có cảnh báo).
 - Ký hiệu chỉ xét xoay bội số 90 độ, cỡ lệch mẫu trong khoảng 0,85 đến 1,18 lần. Chú thích vẽ to hơn ký hiệu trên mặt bằng thì dùng "Đếm giống mẫu".
 - Cửa chỉ nhận dạng cửa đi có vẽ cung mở. Cửa trượt, cửa không vẽ cung phải đếm tay hoặc đối chiếu bảng thống kê.
-- Chưa chạy trên hồ sơ công trình thật. Hãy so kết quả với bóc tay ở vài tờ đầu.
+- Nên so kết quả với bóc tay ở vài tờ đầu của mỗi hồ sơ.
 
 **So với OpenTakeoff:** OpenTakeoff là phần mềm cài đặt đầy đủ (dự toán, hồ sơ thầu, 3D, làm việc nhóm) và có các mô hình AI đọc bản vẽ chạy trên nền tảng trả phí của họ. boc-khoi-luong chỉ làm phần bóc khối lượng, chạy hoàn toàn trên máy, phần tự động dùng thuật toán đọc nét vẽ, trợ lý là Claude của chính bạn. Mã nguồn viết mới, không dùng mã OpenTakeoff.

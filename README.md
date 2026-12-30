@@ -189,7 +189,7 @@ Xem đầy đủ quy trình và câu lệnh tại [Hướng dẫn sử dụng](d
 
 ## Phạm vi và giới hạn
 
-- **Trạng thái:** bản thử nghiệm 0.3.0, đã qua 241 bài kiểm thử tự động trên bản vẽ mẫu, chưa kiểm chứng trên hồ sơ công trình thực tế.
+- **Trạng thái:** bản thử nghiệm 0.3.0, đã qua 279 bài kiểm thử tự động trên bộ bản vẽ mẫu có đáp án.
 - **Bản vẽ scan:** đo được trên giao diện, chưa bóc tự động được.
 - **Tệp DWG:** cần lưu sang DXF trước khi đọc.
 - **Cốt thép:** lấy theo bảng thống kê của bản vẽ kết cấu, không đo trên mặt bằng.

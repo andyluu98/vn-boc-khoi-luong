@@ -24,6 +24,17 @@ BO_QUA = {"các", "bằng", "cho", "và", "của", "trong", "trên", "dưới", 
           "tầng", "vữa", "phòng"}
 DONG_NGHIA = {"btct": "bê tông", "bt": "bê tông", "cốp pha": "ván khuôn", "cốt pha": "ván khuôn", "coppha": "ván khuôn",
               "sắt thép": "cốt thép", "công tác": " ", "gạch men": "gạch", "trong nhà": "trong nhà", "ngoài nhà": "ngoài nhà"}
+# tên gọi quen dùng ở công trường -> tên trong định mức (chỉ áp cho tên người dùng nhập)
+TEN_GOI = [
+    (r"(?:khu |phòng |nhà )?vệ sinh$", ""), (r"bồn cầu|xí bệt|bệt vệ sinh", "chậu xí"), (r"bồn tiểu", "chậu tiểu"),
+    (r"lavabo|bồn rửa(?: mặt)?", "chậu rửa"), (r"bả (?:ma ?tít|ma ?tit|mastic)|bả tường|bả trần", "bả bằng bột bả vào các kết cấu"),
+    (r"gạch (?:đặc|thẻ đặc)", "gạch đất sét nung"),
+    (r"(?:lắp đặt |lắp )?ống (?:cấp nước |thoát nước |nhựa )*(?:u?pvc)", "lắp đặt ống nhựa pvc"),
+    (r"(?:lắp đặt |lắp )?ống (?:luồn dây(?: điện)?|ruột gà|gen)", "lắp đặt ống nhựa đặt chìm bảo hộ dây dẫn"),
+    (r"bể (?:tự hoại|phốt)", "bể chứa"), (r"^chống thấm", "quét dung dịch chống thấm"), (r"đào đất móng(?! băng)", "đào móng"),
+    (r"granite|gra-nít", "granit"), (r"(?<!xà )dầm(?!.*cầu)", "xà dầm"), (r"đèn (?:led|downlight|âm trần|ốp trần)", "đèn"),
+    (r"máy lạnh", "máy điều hoà"), (r"điều hòa", "điều hoà"), (r"cb\b|át tô mát|áp tô mát", "aptomat"),
+]
 SUA_CHUA = ("sửa chữa", "cải tạo", "tháo dỡ", "phá dỡ", "phá lớp", "cạo bỏ", "đục")
 
 # công tác hạ tầng, thủy lợi: xếp sau công tác dân dụng khi tên không nhắc tới
@@ -60,6 +71,8 @@ def danh_muc(dau: bool = True) -> tuple[str, list[dict[str, Any]], dict[str, flo
         cha = [theo_ma[m] for i in range(1, 5) if (m := x["ma"][:3] + so[:i].ljust(5, "0")) in theo_ma and m != x["ma"]]
         x["thuoc"] = [c["ten"] for c in cha]
         x["_la"] = x["ma"] not in co_con  # mã không còn mã nhóm con
+        goc = x["ma"][:3] + so.rstrip("0")
+        x["ma_con"] = [] if x["_la"] else [f"{y['ma']} {y['ten']}" for y in d["muc"] if y["ma"].startswith(goc) and y["ma"] != x["ma"]]
         x["_ten"] = _cap(_tu(x["ten"], dau))
         x["_cha"] = set().union(*(_cap(_tu(c["ten"], dau)) for c in cha)) if cha else set()
         dem.update(x["_ten"] | x["_cha"])
@@ -72,6 +85,11 @@ def goi_y(ten: str, don_vi: str | None = None, so_luong: int = 5) -> dict[str, A
     thuong = unicodedata.normalize("NFC", ten).lower()
     dau = _khong_dau(ten) != thuong.strip()
     van_ban, muc, idf = danh_muc(dau)
+    goc = ten
+    ten = thuong.strip() if dau else _khong_dau(ten)
+    for mau, thay in TEN_GOI:
+        thu = re.sub(mau if dau else _khong_dau(mau), thay if dau else _khong_dau(thay), ten).strip()
+        ten = thu or ten
     hoi = _cap(_tu(ten, dau))
     if not hoi:
         raise ValueError("Tên công tác cần có chữ mô tả, ví dụ 'bê tông móng'.")
@@ -84,8 +102,6 @@ def goi_y(ten: str, don_vi: str | None = None, so_luong: int = 5) -> dict[str, A
     rieng = [r for r in CHUYEN_NGANH if not r.search(_khong_dau(ten))]
     diem = []
     for x in muc:
-        if x["don_vi"] is None and not x["_la"]:
-            continue  # tiêu đề chung, mã dùng được nằm ở các nhóm con
         trung = sum(idf[w] for w in hoi & x["_ten"]) + 0.6 * sum(idf[w] for w in (hoi & x["_cha"]) - x["_ten"])
         if not trung or not hoi & x["_ten"]:
             continue
@@ -103,9 +119,9 @@ def goi_y(ten: str, don_vi: str | None = None, so_luong: int = 5) -> dict[str, A
         diem.append((d, x))
     diem.sort(key=lambda t: (-t[0], t[1]["ma"]))
     nguong = max(0.3, 0.5 * diem[0][0]) if diem else 0
-    ds = [{"ma_hieu": x["ma"], "ten": x["ten"], "don_vi_dinh_muc": x["don_vi"] or "xem trang định mức", "thuoc": x["thuoc"],
-           "nguon": f"{TEN_PHU_LUC[x['phu_luc']]}, trang {x['trang']}", "do_khop": round(min(d, 1.0), 2)}
+    ds = [{"ma_hieu": x["ma"], "ten": x["ten"], "don_vi_dinh_muc": x["don_vi"] or ("theo mã con" if x["ma_con"] else "xem trang định mức"), "thuoc": x["thuoc"],
+           "gom_ma": x["ma_con"][:12], "nguon": f"{TEN_PHU_LUC[x['phu_luc']]}, trang {x['trang']}", "do_khop": round(min(d, 1.0), 2)}
           for d, x in diem[:max(1, min(so_luong, 20))] if d >= nguong]
-    return {"ten_cong_tac": ten, "goi_y": ds, "van_ban": van_ban,
+    return {"ten_cong_tac": goc, "goi_y": ds, "van_ban": van_ban,
             "ghi_chu": ("Chỉ là gợi ý mã nhóm. Kỹ sư mở đúng trang để chọn mã chi tiết theo kích thước, mác, biện pháp thi "
                         "công; Claude không tự gán." if ds else "Không có mã đủ gần. Thử tên ngắn gọn hơn hoặc để [Chờ bổ sung].")}
