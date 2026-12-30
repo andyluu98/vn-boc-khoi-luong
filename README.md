@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/andyluu98/vn-boc-khoi-luong/actions/workflows/ci.yml"><img src="https://github.com/andyluu98/vn-boc-khoi-luong/actions/workflows/ci.yml/badge.svg" alt="Kiểm thử tự động"></a>
-  <img src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.3.0-0a8ea0" alt="Phiên bản 0.3.0">
+  <img src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.3.1-0a8ea0" alt="Phiên bản 0.3.1">
   <img src="https://img.shields.io/badge/python-3.10%2B-1b2b4b" alt="Python 3.10 trở lên">
   <img src="https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-c99a2e" alt="Giấy phép MIT">
 </p>
@@ -189,8 +189,9 @@ Xem đầy đủ quy trình và câu lệnh tại [Hướng dẫn sử dụng](d
 
 ## Phạm vi và giới hạn
 
-- **Trạng thái:** bản thử nghiệm 0.3.0, đã qua 279 bài kiểm thử tự động trên bộ bản vẽ mẫu có đáp án.
-- **Bản vẽ scan:** đo được trên giao diện, chưa bóc tự động được.
+- **Trạng thái:** bản thử nghiệm 0.3.1, đã qua 279 bài kiểm thử tự động trên bộ bản vẽ mẫu có đáp án.
+- **Giao diện đo:** công cụ mặc định chạy ngầm, giao diện chỉ mở khi người dùng yêu cầu.
+- **Bản vẽ scan:** Claude đọc ảnh và lấy điểm đo theo kích thước ghi trên bản vẽ; kỹ sư cần đối chiếu kết quả.
 - **Tệp DWG:** cần lưu sang DXF trước khi đọc.
 - **Cốt thép:** lấy theo bảng thống kê của bản vẽ kết cấu, không đo trên mặt bằng.
 - **Bảo mật:** tệp bản vẽ được xử lý trên máy; phần chữ, hình ảnh và số liệu mà công cụ trả về được gửi đến mô hình AI đang sử dụng.

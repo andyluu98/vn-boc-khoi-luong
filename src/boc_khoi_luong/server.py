@@ -32,7 +32,9 @@ Quy tắc bắt buộc:
   (hieu_chinh_ty_le cach=hai_diem). Tỷ lệ ghi trên khung tên (cach=ty_le) chỉ đúng khi PDF in đúng khổ:
   phải đối chiếu một kích thước. Không đo bản chi tiết phóng to bằng tỷ lệ của mặt bằng.
 - Tọa độ điểm là pixel của ảnh trang ở DPI của bản vẽ (gốc trên trái, y xuống). Lấy vị trí bằng doc_chu_trang
-  (tu_khoa) và xem_trang; khi không chắc vị trí, nhờ người dùng đo trên giao diện (mo_giao_dien_do).
+  (tu_khoa) và xem_trang; khi không chắc vị trí, phóng to bằng xem_trang (vung) rồi hỏi người dùng trong chat.
+- Mặc định làm ngầm: KHÔNG gọi mo_giao_dien_do khi người dùng chưa yêu cầu. Cần người dùng soát thì tóm tắt trong chat
+  và cho biết có thể nói "mở giao diện đo".
 - Sau khi thêm phép đo, gọi xem_trang có lớp phủ để tự kiểm hình đã đúng chỗ.
 - Không tự điền mã hiệu định mức, đơn giá, hao hụt. Chỗ thiếu ghi [Chờ bổ sung]; mã hiệu do người dùng cung cấp.
 - xoa_phep_do mặc định chỉ xem trước; chỉ xóa thật (xac_nhan=true) khi người dùng đồng ý rõ ràng.
@@ -43,7 +45,9 @@ Bóc tự động (PDF xuất từ CAD, không dùng cho bản scan):
 - Thứ tự nên làm: muc_luc_ban_ve -> tu_doc_ty_le từng trang -> dem_ky_hieu, dem_cua, tim_phong (tat_ca=true),
   vat_lieu_san, doc_bang -> xem_trang để soát -> người dùng duyệt.
 - Kết quả tự động là ĐỀ XUẤT chờ duyệt, chưa tính vào bảng khối lượng. Báo số đếm, điểm nghi ngờ, độ tin cậy;
-  nhờ người dùng xem trên giao diện. duyet_de_xuat, bo_de_xuat chỉ chạy thật (xac_nhan=true) khi người dùng đồng ý.
+  trình bày trong chat để người dùng quyết định. duyet_de_xuat, bo_de_xuat chỉ chạy thật (xac_nhan=true) khi người dùng đồng ý.
+- Bản scan: tự đọc bằng xem_trang (phóng to từng vùng), hiệu chỉnh tỷ lệ theo kích thước ghi dài nhất, chọn điểm rồi
+  them_phep_do; đối chiếu với các kích thước ghi khác, báo rõ số đo từ bản scan cần kỹ sư kiểm tra.
 - tu_doc_ty_le trả "hoi" thì hỏi người dùng chọn tỷ lệ, không tự chọn. Đối chiếu số cửa đếm được với bảng thống
   kê cửa nếu có; lệch thì báo cả hai số, không tự sửa.
 """
@@ -638,7 +642,7 @@ async def xem_de_xuat(thu_muc: str, lan: str | None = None, ban_ve: str | None =
     except Exception as exc:  # noqa: BLE001
         return _error(exc)
     return {"so_de_xuat": sum(len(g["de_xuat"]) for g in nhom.values()), "theo_lan": list(nhom.values()),
-            "goi_y": "Nhờ người dùng xem trên giao diện (mo_giao_dien_do) hoặc xem_trang, rồi duyệt hoặc bỏ."}
+            "goi_y": "Tự soát bằng xem_trang, tóm tắt cho người dùng rồi hỏi duyệt hay bỏ. Chỉ mở giao diện đo khi họ yêu cầu."}
 
 
 @mcp.tool(annotations=MODIFIES_MODEL)
@@ -705,6 +709,8 @@ async def xuat_excel(thu_muc: str, thu_muc_xuat: str | None = None, bang_don_gia
 @mcp.tool(annotations=WRITES_FILE)
 async def mo_giao_dien_do(thu_muc: str, mo_trinh_duyet: bool = False) -> dict[str, Any]:
     """Khởi chạy giao diện đo trên máy (chỉ 127.0.0.1) cho dự án và trả đường dẫn để người dùng mở.
+
+    Chỉ gọi khi người dùng yêu cầu mở giao diện; mặc định mọi việc làm ngầm.
 
     Người dùng đo bằng chuột: hiệu chỉnh tỷ lệ, vẽ đường, đa giác, điểm đếm, gán hạng mục. Kết quả lưu vào
     du-an.json; Claude đọc lại bằng liet_ke_phep_do, tong_hop_khoi_luong. Máy chủ dừng khi tắt Claude.

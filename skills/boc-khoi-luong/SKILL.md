@@ -14,7 +14,7 @@ Skill này hướng dẫn Claude dùng các công cụ của MCP `boc-khoi-luong
 3. **Không bịa mã hiệu, đơn giá, hao hụt.** Mã hiệu do người dùng cung cấp (tệp `ma-cong-tac-mau.csv` trong dự án là mẫu để họ tự điền). Chỗ thiếu ghi `[Chờ bổ sung]`. Có thể gọi `goi_y_ma_hieu` (Thông tư 38/2026/TT-BXD) để đưa vài mã cho người dùng chọn; tên không ra kết quả thì thử lại bằng tên ngắn theo cách gọi của định mức; chỉ `sua_hang_muc` khi họ đã chốt mã.
 4. **Ghi xong đọc lại.** Sau mỗi lần thêm phép đo, gọi `xem_trang` có lớp phủ hoặc `liet_ke_phep_do` để kiểm.
 5. **Xóa phải hỏi.** `xoa_phep_do` mặc định xem trước; chỉ `xac_nhan=true` khi người dùng đồng ý rõ.
-6. **Không chắc vị trí thì nhờ người đo.** Mở `mo_giao_dien_do` để kỹ sư đo bằng chuột; Claude đọc lại kết quả.
+6. **Mặc định làm ngầm.** Không gọi `mo_giao_dien_do` khi người dùng chưa yêu cầu. Không chắc vị trí thì phóng to bằng `xem_trang` (`vung`), vẫn chưa rõ thì hỏi trong chat; có thể nhắc rằng họ được nói "mở giao diện đo" để tự xem.
 
 ## Việc nhiều bước từ DXF, IFC: viết một kịch bản
 
@@ -51,7 +51,7 @@ tao_du_an (hoặc mo_du_an)
 them_ban_ve  ->  thong_tin_ban_ve  ->  doc_chu_trang(tu_khoa = kích thước, "1:100")
 hieu_chinh_ty_le (cach=hai_diem, hai đầu đường kích thước, khoang_cach_m)
 them_hang_muc (tên công tác, đơn vị; mã hiệu nếu người dùng đưa)
-them_phep_do / mo_giao_dien_do (người đo)  ->  xem_trang (kiểm lớp phủ)
+them_phep_do  ->  xem_trang (kiểm lớp phủ)
 tong_hop_khoi_luong  ->  kiem_tra_du_an  ->  báo lỗi, cảnh báo cho người dùng
 xuat_excel  ->  báo đường dẫn tệp
 ```
@@ -68,14 +68,24 @@ dem_ky_hieu                             đếm theo bảng chú thích (điện,
 dem_cua  +  doc_bang("thống kê cửa")    đối chiếu số cửa đếm được với bảng; lệch thì báo cả hai số
 tim_phong(tat_ca=true)                  diện tích phòng, so với diện tích ghi trên bản vẽ
 vat_lieu_san                            diện tích sàn theo mã vật liệu
-xem_trang (lớp phủ: cam = đề xuất, xám = nghi ngờ)  ->  mo_giao_dien_do để người dùng soát
+xem_trang (lớp phủ: cam = đề xuất, xám = nghi ngờ)  ->  tóm tắt trong chat để người dùng quyết định
 duyet_de_xuat / bo_de_xuat              chỉ xac_nhan=true khi người dùng đồng ý rõ
 ```
 
 - Kết quả tự động là **đề xuất chờ duyệt**, chưa vào bảng khối lượng. Báo người dùng: số đếm, số điểm nghi ngờ, độ tin cậy, đề xuất nào lệch diện tích ghi.
 - Điểm nghi ngờ (xám) không được đếm. Nhắc người dùng xem từng điểm nghi ngờ trước khi duyệt.
-- Bản scan, chú thích vẽ khác cỡ, cửa không vẽ cung: tự động không làm được, chuyển sang `dem_giong_mau` (kéo khung quanh một ký hiệu trên mặt bằng) hoặc đo tay.
+- Chú thích vẽ khác cỡ, cửa không vẽ cung: tự động không làm được, chuyển sang `dem_giong_mau` (kéo khung quanh một ký hiệu trên mặt bằng) hoặc đo tay.
 - Khi duyệt, gắn hạng mục (`hang_muc`) để số vào đúng dòng công tác.
+
+## Bản vẽ scan (chỉ có ảnh)
+
+Các công cụ tự động không đọc được bản scan. Claude tự nhìn ảnh và đo ngầm:
+
+1. `xem_trang` cả trang để biết bố cục và hệ số đổi tọa độ, rồi phóng to từng vùng bằng `vung` để đọc kích thước, lấy điểm.
+2. `hieu_chinh_ty_le` hai điểm theo kích thước ghi **dài nhất** trên trang.
+3. Đo thử một kích thước ghi khác. Lệch quá 1% thì chọn lại điểm; vẫn lệch thì báo người dùng, không đo tiếp.
+4. `them_phep_do` theo từng mép tường, `xem_trang` có lớp phủ để kiểm hình nằm đúng chỗ.
+5. Báo rõ số nào đo từ bản scan và chữ nào mờ, không chắc. Không đoán kích thước đọc không rõ: hỏi người dùng.
 
 ## Chọn loại phép đo
 

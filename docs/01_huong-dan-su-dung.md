@@ -74,7 +74,7 @@ Mở tệp Excel, điền **mã hiệu** (cột B) và **đơn giá** (cột G, 
 
 ## 3. Giao diện đo
 
-Mở bằng câu *"Mở giao diện đo"* (Claude gọi `mo_giao_dien_do`) hoặc lệnh `boc-khoi-luong giao-dien <thư-mục-dự-án>`.
+Công cụ mặc định chạy ngầm; giao diện chỉ mở khi có yêu cầu. Mở bằng câu *"Mở giao diện đo"* (Claude gọi `mo_giao_dien_do`) hoặc lệnh `boc-khoi-luong giao-dien <thư-mục-dự-án>`.
 
 | Vùng | Nội dung |
 |---|---|
@@ -118,7 +118,7 @@ Kiểm thử trên bộ bản vẽ mẫu có đáp án (`tests/ban_ve_mau.py`): 
 
 **Giới hạn cần biết:**
 
-- Bản scan (chỉ có ảnh) không bóc tự động được: công cụ báo rõ, bạn đo tay trên giao diện.
+- Bản scan (chỉ có ảnh): các chức năng trong bảng trên không áp dụng. Claude nhìn ảnh trang, lấy điểm theo kích thước ghi và chương trình tính khối lượng; kỹ sư cần đối chiếu, hoặc tự đo trên giao diện.
 - Nét tường được chọn theo độ dày nét. PDF xuất mọi nét cùng độ dày thì phòng có thể vỡ vụn (có cảnh báo).
 - Ký hiệu chỉ xét xoay bội số 90 độ, cỡ lệch mẫu trong khoảng 0,85 đến 1,18 lần. Chú thích vẽ to hơn ký hiệu trên mặt bằng thì dùng "Đếm giống mẫu".
 - Cửa chỉ nhận dạng cửa đi có vẽ cung mở. Cửa trượt, cửa không vẽ cung phải đếm tay hoặc đối chiếu bảng thống kê.
