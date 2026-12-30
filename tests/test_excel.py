@@ -13,7 +13,7 @@ def test_xuat_excel_cong_thuc_va_dinh_dang(du_an_mau):
     kq = excel.xuat(tm)
     assert kq["tep"].endswith("01_bang-khoi-luong-nha-mau-1-tang-ban-ve-mau-tu-tao.xlsx")
     wb = _doc(kq["tep"])
-    assert wb.sheetnames == ["BangKhoiLuong", "TongHop", "Nguon"]
+    assert wb.sheetnames == ["BangKhoiLuong", "TongHop", "Nguon", "ThuyetMinh"]
     ws = wb["BangKhoiLuong"]
     assert [ws.cell(4, c).value for c in range(1, 10)] == excel.COT
     # hạng mục 1 ở dòng 6: khối lượng là công thức SUM các dòng chi tiết
@@ -69,3 +69,24 @@ def test_thu_muc_xuat_khong_hop_le(du_an_mau, tmp_path):
         excel.xuat(du_an_mau["thu_muc"], "tuong-doi")
     kq = excel.xuat(du_an_mau["thu_muc"], str(tmp_path / "ra"))
     assert kq["tep"].startswith(str(tmp_path / "ra"))
+
+
+def test_thuyet_minh_theo_1041(du_an_mau):
+    from openpyxl import load_workbook
+
+    from boc_khoi_luong import du_an, excel
+
+    thu_muc = du_an_mau["thu_muc"]
+    data = du_an.doc(thu_muc)
+    ws = load_workbook(excel.xuat(thu_muc)["tep"])["ThuyetMinh"]
+    o = {r[0].value: r[1].value for r in ws.iter_rows(min_row=4)}
+    assert "1041/QĐ-BXD" in ws["A2"].value and "tham khảo" in ws["A2"].value
+    assert "MB-01" in o["Căn cứ: bản vẽ, mô hình"]
+    assert o["Người lập, người kiểm tra"] == "[Chờ bổ sung]"
+    assert o["Phạm vi tính, tránh trùng lặp"].startswith("Không có số liệu nguồn")
+    cu = next(p for p in data["phep_do"] if p["loai"] == "dien_tich")
+    moi = du_an.them_hang_muc(thu_muc, "Cán nền", "m2")["id"]
+    du_an.them_phep_do(thu_muc, {k: cu[k] for k in ("ban_ve", "trang", "loai", "diem")} | {"hang_muc": moi})
+    ws = load_workbook(excel.xuat(thu_muc)["tep"])["ThuyetMinh"]
+    o = {r[0].value: r[1].value for r in ws.iter_rows(min_row=4)}
+    assert "Cán nền" in o["Phạm vi tính, tránh trùng lặp"] and "xác nhận" in o["Phạm vi tính, tránh trùng lặp"]

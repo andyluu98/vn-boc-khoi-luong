@@ -12,7 +12,7 @@ from conftest import goi_cong_cu as call
 EXPECTED_TOOLS = {
     "kiem_tra_moi_truong", "tao_du_an", "mo_du_an", "them_ban_ve", "thong_tin_ban_ve", "doc_chu_trang", "xem_trang",
     "hieu_chinh_ty_le", "them_hang_muc", "sua_hang_muc", "them_phep_do", "sua_phep_do", "xoa_phep_do",
-    "liet_ke_phep_do", "tong_hop_khoi_luong", "kiem_tra_du_an", "boc_dxf", "boc_ifc", "gan_khoi_luong_tu_tep",
+    "liet_ke_phep_do", "tong_hop_khoi_luong", "kiem_tra_du_an", "boc_dxf", "goi_y_ma_hieu", "boc_ifc", "gan_khoi_luong_tu_tep",
     "xuat_excel", "mo_giao_dien_do",
     # bóc tự động
     "muc_luc_ban_ve", "tu_doc_ty_le", "dem_ky_hieu", "dem_giong_mau", "tim_phong", "dem_cua", "vat_lieu_san",
@@ -100,7 +100,7 @@ def test_gan_khoi_luong_tu_dxf_va_phat_hien_tep_doi(du_an_mau, tmp_path):
 def test_xuat_excel_va_giao_dien(du_an_mau):
     tm = du_an_mau["thu_muc"]
     kq = call("xuat_excel", thu_muc=tm)
-    assert kq["kiem_lai_tep"]["sheet"] == ["BangKhoiLuong", "TongHop", "Nguon"]
+    assert kq["kiem_lai_tep"]["sheet"] == ["BangKhoiLuong", "TongHop", "Nguon", "ThuyetMinh"]
     gd = call("mo_giao_dien_do", thu_muc=tm)
     assert gd["url"].startswith("http://127.0.0.1:")
     khoa = gd["url"].split("#k=")[1]

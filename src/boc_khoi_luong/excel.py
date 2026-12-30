@@ -302,6 +302,8 @@ def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str 
         _o(ng, i, 1, _chu(a), bold=True)
         _o(ng, i, 2, _chu(b), wrap=True)
 
+    _sheet_thuyet_minh(wb, data, kq, kiem)
+
     wb.calculation.fullCalcOnLoad = True
     dest = tep_tiep_theo(dich, data["ten"])
     tmp = dest.with_suffix(".tmp.xlsx")
@@ -320,6 +322,60 @@ def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str 
     if du_toan_kq is not None:
         out["du_toan"] = du_toan_kq
     return out
+
+
+def _sheet_thuyet_minh(wb, data: dict[str, Any], kq: dict[str, Any], kiem: dict[str, Any]) -> None:
+    """Thuyết minh xác định khối lượng, trình bày theo các nội dung nêu ở Mục I Hướng dẫn kèm Quyết định 1041/QĐ-BXD."""
+    ws = wb.create_sheet("ThuyetMinh")
+    ws.column_dimensions["A"].width = 34
+    ws.column_dimensions["B"].width = 100
+    ws.cell(row=1, column=1, value="THUYẾT MINH XÁC ĐỊNH KHỐI LƯỢNG").font = Font(name=FONT, bold=True, size=14)
+    ws.cell(row=2, column=1, value=(
+        "Trình bày theo Hướng dẫn xác định khối lượng công trình kèm theo Quyết định 1041/QĐ-BXD ngày 26/6/2026 "
+        "(văn bản tham khảo).")).font = Font(name=FONT, italic=True, size=10)
+    phep_do = [p for p in kq["phep_do"] if p.get("hang_muc")]
+    tep = sorted({Path(p["tep"]).name for p in phep_do if p.get("loai") == "tep"})
+    dung = {p["ban_ve"] for p in phep_do if p.get("loai") != "tep"}
+    ban_ve = [f"{b['ten']} ({Path(b['tep']).name})" for b in data["ban_ve"] if b["id"] in dung]
+    cach = []
+    if ban_ve:
+        cach.append("Đo tọa độ trên bản vẽ PDF đã hiệu chỉnh tỷ lệ từng trang: chiều dài đường gấp khúc, diện tích đa giác, đếm điểm.")
+    if any(t.lower().endswith(".dxf") for t in tep):
+        cach.append("Đọc đối tượng trong tệp DXF: tổng chiều dài, diện tích hình kín theo layer; đếm block theo tên.")
+    if any(t.lower().endswith(".ifc") for t in tep):
+        cach.append("Trích khối lượng có sẵn (Qto) của cấu kiện trong mô hình IFC.")
+    # cùng một số liệu nguồn dùng cho nhiều hạng mục: nêu ra để kỹ sư xác nhận phạm vi, tránh tính trùng
+    ten_hm = {h["id"]: h["ten"] for h in data["hang_muc"]}
+    dung_chung: dict[str, list[str]] = {}
+    for p in phep_do:
+        khoa = f"{p['tep']}|{p['nguon_so_lieu']}" if p.get("loai") == "tep" else f"{p['ban_ve']}|{p['trang']}|{p['loai']}|{p['diem']}"
+        dung_chung.setdefault(khoa, []).append(f"{ten_hm.get(p['hang_muc'], p['hang_muc'])} ({p['id']})")
+    trung = ["; ".join(v) for v in dung_chung.values() if len(v) > 1]
+    thieu_ma = sum(not g["ma_hieu"] for g in kq["theo_hang_muc"])
+    dong = [
+        ("Công trình", data["ten"]),
+        ("Giai đoạn, mục đích sử dụng", f"{CHO_BO_SUNG}: sơ bộ tổng mức đầu tư, tổng mức đầu tư hoặc dự toán xây dựng"),
+        ("Loại khối lượng", "Theo công tác xây dựng, nhóm công tác xây dựng"),
+        ("Căn cứ: bản vẽ, mô hình", "\n".join(ban_ve + tep) or f"{CHO_BO_SUNG}: chưa có phép đo"),
+        ("Căn cứ: chỉ dẫn kỹ thuật, tiêu chuẩn", f"{CHO_BO_SUNG}: kỹ sư ghi theo hồ sơ thiết kế"),
+        ("Phương pháp xác định", "\n".join(cach) or f"{CHO_BO_SUNG}: chưa có phép đo"),
+        ("Truy xuất số liệu", "Mỗi dòng ở sheet BangKhoiLuong ghi diễn giải, bản vẽ, trang hoặc layer và mã phép đo. "
+                              "Tệp DXF, IFC lưu kèm mã băm để phát hiện tệp đã thay đổi."),
+        ("Phạm vi tính, tránh trùng lặp", ("Số liệu nguồn dùng cho nhiều hạng mục, cần kỹ sư xác nhận:\n" + "\n".join(trung))
+         if trung else "Không có số liệu nguồn nào dùng cho hai hạng mục. Phần giao nhau giữa các cấu kiện cần kỹ sư soát."),
+        ("Đơn vị tính", "Theo đơn vị của hạng mục. Kỹ sư đối chiếu với đơn vị của định mức, đơn giá áp dụng."),
+        ("Quy ước làm tròn", "Tính trên số đầy đủ; ô Excel hiển thị 3 chữ số thập phân."),
+        ("Mã hiệu", f"{len(kq['theo_hang_muc']) - thieu_ma} hạng mục đã có mã hiệu, {thieu_ma} hạng mục {CHO_BO_SUNG}."),
+        ("Kết quả kiểm tra tự động", f"{kiem['so_loi']} lỗi, {kiem['so_canh_bao']} cảnh báo. Chi tiết ở sheet Nguon."),
+        ("Người lập, người kiểm tra", CHO_BO_SUNG),
+    ]
+    for i, (a, b) in enumerate(dong, start=4):
+        _o(ws, i, 1, a, bold=True, wrap=True)
+        _o(ws, i, 2, _chu(b), wrap=True, fill=INPUT_FILL if b.startswith(CHO_BO_SUNG) else None)
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
 
 
 def _sheet_du_toan(wb, data: dict[str, Any], kq: dict[str, Any], bang: dict[str, Any],

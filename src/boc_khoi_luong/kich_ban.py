@@ -57,6 +57,18 @@ def xem_dxf(tep: str, don_vi: str | None = None, toi_da: int = 60) -> dict[str, 
     return kq
 
 
+def goi_y_ma(*ten: str, so_luong: int = 3) -> None:
+    """In mã hiệu nhóm công tác gợi ý theo Thông tư 38/2026/TT-BXD để người dùng chọn (không tự gán)."""
+    from . import ma_hieu
+
+    for t in ten:
+        kq = ma_hieu.goi_y(t, None, so_luong)
+        print(f"{t}:", "" if kq["goi_y"] else kq["ghi_chu"])
+        for g in kq["goi_y"]:
+            thuoc = f" < {g['thuoc'][0]}" if g["thuoc"] else ""
+            print(f"  {g['ma_hieu']} {g['ten']}{thuoc} ({g['don_vi_dinh_muc']}; {g['nguon']})")
+
+
 class DuAn:
     """Một dự án bóc khối lượng: mở nếu đã có, chưa có thì tạo."""
 

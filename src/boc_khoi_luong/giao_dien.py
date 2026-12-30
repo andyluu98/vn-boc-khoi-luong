@@ -145,6 +145,7 @@ class _XuLy(BaseHTTPRequestHandler):
         if "application/json" not in (self.headers.get("Content-Type") or ""):
             raise _Loi(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Chỉ nhận JSON.")
         try:
+            self._da_doc = True
             data = json.loads(self.rfile.read(n) or b"{}")
         except json.JSONDecodeError as exc:
             raise _Loi(HTTPStatus.BAD_REQUEST, "JSON không hợp lệ.") from exc
@@ -152,11 +153,22 @@ class _XuLy(BaseHTTPRequestHandler):
             raise _Loi(HTTPStatus.BAD_REQUEST, "JSON phải là một đối tượng.")
         return data
 
+    def _bo_body(self) -> None:
+        """Đọc bỏ phần thân chưa đọc trước khi từ chối; nếu không, Windows có thể ngắt kết nối và mất câu trả lời."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return
+        if not self._da_doc and 0 < n <= GIOI_HAN_YEU_CAU:
+            self.rfile.read(n)
+
     def _xu_ly(self, ham) -> None:
+        self._da_doc = False
         try:
             self._kiem_host()
             ham()
         except _Loi as exc:
+            self._bo_body()
             self._json(exc.status, {"loi": exc.thong_bao})
         except du_an.XungDot as exc:
             self._json(HTTPStatus.CONFLICT, {"loi": str(exc)})

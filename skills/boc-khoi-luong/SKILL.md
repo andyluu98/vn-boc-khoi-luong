@@ -11,7 +11,7 @@ Skill này hướng dẫn Claude dùng các công cụ của MCP `boc-khoi-luong
 
 1. **AI chọn việc, code tính.** Claude chọn bản vẽ, vị trí đo, hạng mục. Mọi chiều dài, diện tích, thể tích, tổng cộng, đổi đơn vị lấy từ kết quả công cụ (`khoi_luong`, `hien_thi`). Không tự nhẩm, không tự cộng, không làm tròn lại.
 2. **Tỷ lệ trước, đo sau.** Trang chưa hiệu chỉnh tỷ lệ thì chưa có số. Hiệu chỉnh bằng hai điểm của một kích thước ghi trên bản vẽ. Chi tiết phóng to (1:20, 1:10) có tỷ lệ riêng.
-3. **Không bịa mã hiệu, đơn giá, hao hụt.** Mã hiệu do người dùng cung cấp (tệp `ma-cong-tac-mau.csv` trong dự án là mẫu để họ tự điền). Chỗ thiếu ghi `[Chờ bổ sung]`.
+3. **Không bịa mã hiệu, đơn giá, hao hụt.** Mã hiệu do người dùng cung cấp (tệp `ma-cong-tac-mau.csv` trong dự án là mẫu để họ tự điền). Chỗ thiếu ghi `[Chờ bổ sung]`. Có thể gọi `goi_y_ma_hieu` (Thông tư 38/2026/TT-BXD) để đưa vài mã cho người dùng chọn; tên không ra kết quả thì thử lại bằng tên ngắn theo cách gọi của định mức; chỉ `sua_hang_muc` khi họ đã chốt mã.
 4. **Ghi xong đọc lại.** Sau mỗi lần thêm phép đo, gọi `xem_trang` có lớp phủ hoặc `liet_ke_phep_do` để kiểm.
 5. **Xóa phải hỏi.** `xoa_phep_do` mặc định xem trước; chỉ `xac_nhan=true` khi người dùng đồng ý rõ.
 6. **Không chắc vị trí thì nhờ người đo.** Mở `mo_giao_dien_do` để kỹ sư đo bằng chuột; Claude đọc lại kết quả.
@@ -31,11 +31,12 @@ da.tu_tep(r"D:\DuAn\KT-01.dxf", [
     ("Lát nền 600x600", "m2", "dien_tich", "NEN", {"nhom": "Hoàn thiện"}),
     ("Lắp cửa đi D1", "bộ", "so_block", "CUA-D1"),
 ])                                          # bản vẽ không ghi đơn vị: thêm don_vi_ban_ve="mm" khi người dùng xác nhận
+kb.goi_y_ma("Lát nền gạch 600x600")        # tùy chọn: gợi ý mã hiệu để người dùng chọn
 da.bao_cao()
 da.xuat()                                   # hoặc da.xuat(r"D:\DuAn\KhoiLuong")
 ```
 
-Chạy: `uvx --from git+https://github.com/andyluu98/boc-khoi-luong boc-khoi-luong chay boc.py` (báo không có lệnh `chay` thì thêm `--refresh` sau `uvx`).
+Chạy: `uvx --from git+https://github.com/andyluu98/vn-boc-khoi-luong boc-khoi-luong chay boc.py` (báo không có lệnh `chay` thì thêm `--refresh` sau `uvx`).
 
 - Tùy chọn mỗi mục: `he_so`, `nhom`, `ma_hieu`, `ghi_chu`, `layer` (lọc block). IFC: chỉ số `the_tich`, `dien_tich`, `dai`, `so_luong`, đối tượng là loại (`"IfcSlab"`), thêm `tang`, `vat_lieu`.
 - Có mục lỗi thì không ghi mục nào. Sửa rồi chạy lại; số đã ghi không bị cộng trùng.

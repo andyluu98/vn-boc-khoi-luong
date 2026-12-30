@@ -40,7 +40,7 @@ def nap_thu_vien():
     except ImportError as exc:
         raise ThieuIfcOpenShell(
             "Chưa cài phần đọc IFC. Cài lại kèm tùy chọn ifc: "
-            "uv tool install \"boc-khoi-luong[ifc] @ git+https://github.com/andyluu98/boc-khoi-luong\" "
+            "uv tool install \"boc-khoi-luong[ifc] @ git+https://github.com/andyluu98/vn-boc-khoi-luong\" "
             "hoặc trong thư mục mã nguồn: uv sync --extra ifc") from exc
     import ifcopenshell
 

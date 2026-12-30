@@ -193,7 +193,7 @@ def test_xuat_du_toan_cong_thuc_va_tong(du_an_co_ma, bang_gia):
     tm = du_an_co_ma["thu_muc"]
     kq = excel.xuat(tm, bang_don_gia=str(bang_gia))
     wb = openpyxl.load_workbook(kq["tep"])
-    assert wb.sheetnames == ["BangKhoiLuong", "TongHop", excel.SHEET_DU_TOAN, "Nguon"]
+    assert wb.sheetnames == ["BangKhoiLuong", "TongHop", excel.SHEET_DU_TOAN, "Nguon", "ThuyetMinh"]
     ws = wb[excel.SHEET_DU_TOAN]
     assert [ws.cell(4, c).value for c in range(1, 15)] == excel.COT_DU_TOAN
     assert ws["A6"].font.name == "Times New Roman"
@@ -255,7 +255,7 @@ def test_xuat_du_toan_cong_thuc_va_tong(du_an_co_ma, bang_gia):
 def test_xuat_khong_bang_gia_giu_nguyen(du_an_mau):
     kq = excel.xuat(du_an_mau["thu_muc"])
     assert "du_toan" not in kq
-    assert openpyxl.load_workbook(kq["tep"]).sheetnames == ["BangKhoiLuong", "TongHop", "Nguon"]
+    assert openpyxl.load_workbook(kq["tep"]).sheetnames == ["BangKhoiLuong", "TongHop", "Nguon", "ThuyetMinh"]
 
 
 def test_bang_gia_loi_khong_tao_tep(du_an_mau, tmp_path):

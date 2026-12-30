@@ -469,6 +469,20 @@ async def kiem_tra_du_an(thu_muc: str) -> dict[str, Any]:
         return _error(exc)
 
 
+@mcp.tool(annotations=READ_ONLY)
+async def goi_y_ma_hieu(ten: list[str], don_vi: str | None = None, so_luong: int = 5) -> dict[str, Any]:
+    """Gợi ý mã hiệu nhóm công tác theo Thông tư 38/2026/TT-BXD cho một hoặc nhiều tên công tác.
+
+    Chỉ gợi ý: đưa danh sách cho người dùng chọn, KHÔNG tự gán vào hạng mục. Mã chi tiết tra ở trang ghi trong nguon.
+    """
+    from . import ma_hieu
+
+    try:
+        return {"ket_qua": [await _call(ma_hieu.goi_y, t, don_vi, so_luong) for t in ten[:50]]}
+    except Exception as exc:  # noqa: BLE001
+        return _error(exc)
+
+
 # ---------------------------------------------------------------- DXF, IFC
 
 @mcp.tool(annotations=READ_ONLY)
