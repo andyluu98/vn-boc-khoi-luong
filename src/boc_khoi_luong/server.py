@@ -19,6 +19,7 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.types import ToolAnnotations
 
 from . import __version__, do_luong, du_an, pdf, tong_hop
+from .nguon_tep import so_tu_tep as _so_tu_tep
 
 INSTRUCTIONS = """\
 boc-khoi-luong đo bóc khối lượng trên bản vẽ PDF, đọc DXF, IFC và xuất bảng khối lượng Excel chuẩn Việt Nam.
@@ -502,58 +503,6 @@ async def boc_ifc(tep: str, loai: list[str] | None = None, chi_tiet: bool = Fals
         return _error(exc)
 
 
-def _so_tu_tep(path: Path, chi_so: str, layer: str | None, ten_block: str | None, don_vi: str | None,
-               loai_ifc: str | None, tang: str | None, vat_lieu: str | None) -> tuple[float, str, str]:
-    """(giá trị, kiểu đo, mô tả nguồn) do code tính lại từ tệp."""
-    if path.suffix.lower() == ".dxf":
-        from . import dxf
-
-        kq = dxf.boc(path, [layer] if layer else None, don_vi)
-        if kq["m_moi_don_vi"] is None:
-            raise ValueError(kq["canh_bao"])
-        if chi_so == "so_block":
-            if not ten_block:
-                raise ValueError("chi_so=so_block cần ten_block.")
-            so = sum(b["so_luong"] for b in kq["block"] if b["ten_block"] == ten_block)
-            if not so:
-                raise ValueError(f"Không có block '{ten_block}'" + (f" trên layer {layer}." if layer else "."))
-            return float(so), "dem", f"block {ten_block}" + (f", layer {layer}" if layer else "")
-        if not layer:
-            raise ValueError("Lấy chiều dài, diện tích từ DXF cần chỉ rõ layer.")
-        g = next((x for x in kq["theo_layer"] if x["layer"].lower() == layer.lower()), None)
-        if g is None:
-            raise ValueError(f"Layer '{layer}' không có đối tượng đo được.")
-        if chi_so == "dai":
-            return g["dai_m"], "dai", f"tổng chiều dài layer {layer} ({g['so_doi_tuong']} đối tượng)"
-        if chi_so == "dien_tich":
-            if not g["so_hinh_kin"]:
-                raise ValueError(f"Layer '{layer}' không có hình kín.")
-            return g["dien_tich_hinh_kin_m2"], "dien_tich", f"diện tích hình kín layer {layer} ({g['so_hinh_kin']} hình)"
-        raise ValueError("Với DXF, chi_so là dai, dien_tich hoặc so_block.")
-    from . import ifc
-
-    if not loai_ifc:
-        raise ValueError("Lấy số từ IFC cần loai_ifc, ví dụ IfcSlab.")
-    kq = ifc.boc(path, [loai_ifc])
-    nhom = [g for g in kq["theo_loai_tang_vat_lieu"]
-            if (tang is None or g["tang"] == tang) and (vat_lieu is None or g["vat_lieu"] == vat_lieu)]
-    if not nhom:
-        raise ValueError("Không có cấu kiện khớp loai_ifc, tang, vat_lieu đã chọn.")
-    truong = {"the_tich": ("the_tich_m3", "thieu_the_tich"), "dien_tich": ("dien_tich_m2", "thieu_dien_tich"),
-              "dai": ("dai_m", "thieu_dai")}
-    if chi_so == "so_luong":
-        return float(sum(g["so_luong"] for g in nhom)), "dem", f"số cấu kiện {loai_ifc}"
-    if chi_so not in truong:
-        raise ValueError("Với IFC, chi_so là the_tich, dien_tich, dai hoặc so_luong.")
-    f, thieu = truong[chi_so]
-    so_thieu = sum(g[thieu] for g in nhom)
-    if so_thieu:
-        raise ValueError(f"{so_thieu} cấu kiện {loai_ifc} không có số {chi_so} trong Qto. Xuất lại IFC kèm base quantities.")
-    gia_tri = sum(g[f] for g in nhom)
-    mo_ta = f"{loai_ifc} {chi_so}" + (f", tầng {tang}" if tang else "") + (f", vật liệu {vat_lieu}" if vat_lieu else "")
-    return gia_tri, chi_so, mo_ta
-
-
 @mcp.tool(annotations=WRITES_FILE)
 async def gan_khoi_luong_tu_tep(thu_muc: str, tep: str, chi_so: str, hang_muc: str, layer: str | None = None,
                                 ten_block: str | None = None, don_vi: str | None = None, loai_ifc: str | None = None,
@@ -770,6 +719,7 @@ boc-khoi-luong {v}
   boc-khoi-luong                         chạy MCP server (stdio) cho Claude
   boc-khoi-luong giao-dien <thu-muc>     mở giao diện đo cho một dự án (127.0.0.1)
   boc-khoi-luong cai-skill               cài các skill bóc khối lượng cho Claude Code
+  boc-khoi-luong chay <kich-ban.py>      chạy kịch bản Python bóc khối lượng nhiều bước trong một lượt
   boc-khoi-luong vi-du <thu-muc-moi>     tạo dự án mẫu (bản vẽ mẫu tự tạo) để tập
   boc-khoi-luong --version
 """
@@ -791,6 +741,10 @@ def main() -> None:
         from . import giao_dien
 
         sys.exit(giao_dien.main(args[1:]))
+    if args and args[0] == "chay":
+        from . import kich_ban
+
+        sys.exit(kich_ban.main(args[1:]))
     if args and args[0] == "vi-du":
         from . import vi_du
 

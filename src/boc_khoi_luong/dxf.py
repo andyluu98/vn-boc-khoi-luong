@@ -139,16 +139,19 @@ def boc(path: str | Path, layer: str | Iterable[str] | None = None, don_vi: str 
     if layer:
         loc = {layer.lower()} if isinstance(layer, str) else {x.lower() for x in layer}
 
-    ext = None
-    try:
-        from ezdxf import bbox
+    def sai_so() -> float:
+        """Sai số chia nhỏ đường cong, tính theo khung bao bản vẽ. Chỉ gọi khi gặp ELLIPSE, SPLINE vì tính khung bao chậm."""
+        nonlocal sai_so_cung
+        if sai_so_cung is None:
+            try:
+                from ezdxf import bbox
 
-        ext = bbox.extents(msp, fast=True)
-    except Exception:  # noqa: BLE001
-        ext = None
-    if sai_so_cung is None:
-        kich_thuoc = max(ext.size.x, ext.size.y) if ext is not None and ext.has_data else 1000.0
-        sai_so_cung = max(kich_thuoc * 1e-5, 1e-6)
+                ext = bbox.extents(msp, fast=True)
+                kich_thuoc = max(ext.size.x, ext.size.y) if ext.has_data else 1000.0
+            except Exception:  # noqa: BLE001
+                kich_thuoc = 1000.0
+            sai_so_cung = max(kich_thuoc * 1e-5, 1e-6)
+        return sai_so_cung
 
     theo_layer: dict[str, dict[str, Any]] = defaultdict(lambda: {
         "dai": 0.0, "so_doi_tuong_dai": 0, "dien_tich": 0.0, "so_hinh_kin": 0, "theo_loai": defaultdict(int)})
@@ -166,7 +169,7 @@ def boc(path: str | Path, layer: str | Iterable[str] | None = None, don_vi: str 
         if t not in LOAI_DO:
             bo_qua[t] += 1
             continue
-        dai, dien_tich = _do_entity(e, sai_so_cung)
+        dai, dien_tich = _do_entity(e, sai_so() if t in ("ELLIPSE", "SPLINE") else 0.0)
         g = theo_layer[lay]
         g["theo_loai"][t] += 1
         if dien_tich is not None:

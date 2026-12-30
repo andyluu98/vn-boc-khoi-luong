@@ -22,6 +22,8 @@ description: Bóc khối lượng từ bản vẽ CAD dạng DXF theo layer và 
 
 ## Quy trình
 
+Từ 3 hạng mục trở lên và chạy được lệnh trên máy: dùng kịch bản (mục "Việc nhiều bước" trong skill `boc-khoi-luong`), `kb.xem_dxf` thay bước 1, `da.tu_tep` thay bước 3, 4. Bước 2 và 5 vẫn phải hỏi người dùng.
+
 1. `boc_dxf(tep)` không lọc: xem `danh_sach_layer`, `theo_layer`, `tong_block_theo_ten`, `don_vi_ban_ve`.
 2. Hỏi người dùng layer nào ứng với công tác nào (ví dụ layer TUONG-220 là tường xây 220). Không tự gán khi tên layer mơ hồ.
 3. `boc_dxf(tep, layer=[...])` để lấy số của các layer đã chọn.

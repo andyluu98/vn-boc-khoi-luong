@@ -16,6 +16,32 @@ Skill này hướng dẫn Claude dùng các công cụ của MCP `boc-khoi-luong
 5. **Xóa phải hỏi.** `xoa_phep_do` mặc định xem trước; chỉ `xac_nhan=true` khi người dùng đồng ý rõ.
 6. **Không chắc vị trí thì nhờ người đo.** Mở `mo_giao_dien_do` để kỹ sư đo bằng chuột; Claude đọc lại kết quả.
 
+## Việc nhiều bước từ DXF, IFC: viết một kịch bản
+
+Từ 3 hạng mục trở lên lấy số từ DXF, IFC, và chạy được lệnh trên máy: viết một tệp `.py`, chạy một lần, thay cho gọi `them_hang_muc`, `gan_khoi_luong_tu_tep` từng mục. Ít token hơn nhiều, số vẫn do code tính. Không chạy được lệnh thì dùng công cụ MCP như dưới.
+
+```python
+from boc_khoi_luong import kich_ban as kb
+
+kb.xem_dxf(r"D:\DuAn\KT-01.dxf")          # lượt 1: chỉ dòng này, để xem layer, block, đơn vị
+
+da = kb.DuAn(r"D:\DuAn\khoi-luong", "Nhà phố")   # lượt 2: sau khi người dùng chốt layer nào là công tác nào
+da.tu_tep(r"D:\DuAn\KT-01.dxf", [
+    # tên công tác, đơn vị, chỉ số (dai, dien_tich, so_block), layer hoặc tên block, tùy chọn
+    ("Lát nền 600x600", "m2", "dien_tich", "NEN", {"nhom": "Hoàn thiện"}),
+    ("Lắp cửa đi D1", "bộ", "so_block", "CUA-D1"),
+])                                          # bản vẽ không ghi đơn vị: thêm don_vi_ban_ve="mm" khi người dùng xác nhận
+da.bao_cao()
+da.xuat()                                   # hoặc da.xuat(r"D:\DuAn\KhoiLuong")
+```
+
+Chạy: `uvx --from git+https://github.com/andyluu98/boc-khoi-luong boc-khoi-luong chay boc.py` (báo không có lệnh `chay` thì thêm `--refresh` sau `uvx`).
+
+- Tùy chọn mỗi mục: `he_so`, `nhom`, `ma_hieu`, `ghi_chu`, `layer` (lọc block). IFC: chỉ số `the_tich`, `dien_tich`, `dai`, `so_luong`, đối tượng là loại (`"IfcSlab"`), thêm `tang`, `vat_lieu`.
+- Có mục lỗi thì không ghi mục nào. Sửa rồi chạy lại; số đã ghi không bị cộng trùng.
+- Không gõ số khối lượng vào kịch bản, không sửa `du-an.json`. Xóa phép đo, duyệt đề xuất vẫn dùng công cụ MCP và phải hỏi người dùng.
+- Bản vẽ PDF: vẫn theo quy trình dưới, vì cần xem ảnh từng bước.
+
 ## Quy trình chuẩn
 
 ```text

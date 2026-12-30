@@ -146,6 +146,7 @@ Lệnh dòng lệnh đầy đủ:
 | `boc-khoi-luong` | Chạy MCP server (Claude tự gọi, bạn không cần chạy tay) |
 | `boc-khoi-luong giao-dien <thư-mục-dự-án>` | Mở giao diện đo, không cần Claude |
 | `boc-khoi-luong cai-skill [--chi tên...] [--liet-ke]` | Cài skill cho Claude Code |
+| `boc-khoi-luong chay <kịch-bản.py>` | Chạy kịch bản bóc nhiều hạng mục trong một lượt (Claude tự viết và chạy) |
 | `boc-khoi-luong vi-du <thư-mục-mới>` | Tạo dự án mẫu |
 
 Khi cài bằng `uvx`, thêm `uvx --from git+https://github.com/andyluu98/boc-khoi-luong` ở đầu mỗi lệnh.
