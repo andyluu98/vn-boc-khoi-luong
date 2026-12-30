@@ -18,7 +18,7 @@ from typing import Any, Callable
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.types import ToolAnnotations
 
-from . import __version__, do_luong, du_an, pdf, tong_hop
+from . import __version__, do_luong, du_an, kich_thuoc, pdf, tong_hop
 from .nguon_tep import so_tu_tep as _so_tu_tep
 
 INSTRUCTIONS = """\
@@ -28,7 +28,11 @@ Quy tắc bắt buộc:
 - AI chọn việc, code tính. Không tự nhẩm, tự cộng, tự đổi đơn vị. Mọi con số báo cho người dùng phải lấy
   từ kết quả công cụ (trường khoi_luong, hien_thi, tong). Cần số mới thì gọi công cụ.
 - Gọi kiem_tra_moi_truong trước. Mọi công cụ dự án nhận thu_muc là đường dẫn tuyệt đối của thư mục dự án.
-- Tỷ lệ là gốc của mọi số: hiệu chỉnh từng trang bằng hai điểm của một kích thước ghi trên bản vẽ
+- Thứ tự ưu tiên khi lấy số trên PDF, kể cả bản scan: (1) bản vẽ có ghi kích thước thì tính theo số ghi bằng
+  them_phep_do_kich_thuoc; (2) đo điểm trên trang để đối chiếu; (3) chỉ đo điểm (them_phep_do) ở chỗ không ghi kích
+  thước và nói rõ trong ghi_chu. Lệch quá ngưỡng thì báo cả hai số, không tự chọn.
+- Thiếu một kích thước (dày tường, chiều cao...) thì HỎI người dùng trong chat, không đoán, không lấy số quen dùng.
+- Tỷ lệ là gốc của mọi số đo bằng điểm: hiệu chỉnh từng trang bằng hai điểm của một kích thước ghi trên bản vẽ
   (hieu_chinh_ty_le cach=hai_diem). Tỷ lệ ghi trên khung tên (cach=ty_le) chỉ đúng khi PDF in đúng khổ:
   phải đối chiếu một kích thước. Không đo bản chi tiết phóng to bằng tỷ lệ của mặt bằng.
 - Tọa độ điểm là pixel của ảnh trang ở DPI của bản vẽ (gốc trên trái, y xuống). Lấy vị trí bằng doc_chu_trang
@@ -46,8 +50,8 @@ Bóc tự động (PDF xuất từ CAD, không dùng cho bản scan):
   vat_lieu_san, doc_bang -> xem_trang để soát -> người dùng duyệt.
 - Kết quả tự động là ĐỀ XUẤT chờ duyệt, chưa tính vào bảng khối lượng. Báo số đếm, điểm nghi ngờ, độ tin cậy;
   trình bày trong chat để người dùng quyết định. duyet_de_xuat, bo_de_xuat chỉ chạy thật (xac_nhan=true) khi người dùng đồng ý.
-- Bản scan: tự đọc bằng xem_trang (phóng to từng vùng), hiệu chỉnh tỷ lệ theo kích thước ghi dài nhất, chọn điểm rồi
-  them_phep_do; đối chiếu với các kích thước ghi khác, báo rõ số đo từ bản scan cần kỹ sư kiểm tra.
+- Bản scan: tự đọc kích thước ghi bằng xem_trang (phóng to từng vùng) rồi them_phep_do_kich_thuoc. Để đối chiếu, hiệu
+  chỉnh tỷ lệ theo kích thước ghi dài nhất rồi chọn điểm. Chữ mờ, không chắc thì hỏi; báo rõ số từ bản scan cần kỹ sư kiểm tra.
 - tu_doc_ty_le trả "hoi" thì hỏi người dùng chọn tỷ lệ, không tự chọn. Đối chiếu số cửa đếm được với bảng thống
   kê cửa nếu có; lệch thì báo cả hai số, không tự sửa.
 """
@@ -86,9 +90,11 @@ def _phien_ban(goi: str) -> str | None:
 
 def _gon_phep_do(p: dict[str, Any]) -> dict[str, Any]:
     keys = ("id", "ten", "loai", "ban_ve", "trang", "hang_muc", "khoi_luong", "don_vi_do", "hien_thi", "dien_giai",
-            "canh_bao", "chieu_cao", "day", "he_so", "tru", "ghi_chu", "nguon_so_lieu")
+            "canh_bao", "chieu_cao", "day", "he_so", "tru", "ghi_chu", "nguon_so_lieu", "bieu_thuc", "don_vi_ghi",
+            "kich_thuoc", "so_luong", "ket_qua_doi_chieu")
     out = {k: p[k] for k in keys if k in p and (k in ("khoi_luong", "hien_thi") or p[k] not in (None, [], ""))}
-    out["so_diem"] = len(p.get("diem") or [])
+    if p.get("loai") != "kich_thuoc":
+        out["so_diem"] = len(p.get("diem") or [])
     if p.get("lo_mo"):
         out["so_lo_mo"] = len(p["lo_mo"])
     return out
@@ -221,6 +227,17 @@ def _anh_co_lop_phu(path: Path, data: dict[str, Any], bv: dict[str, Any], trang:
             if p.get("ban_ve") != bv["id"] or p.get("trang") != trang or p.get("loai") == "tep":
                 continue
             c = mau[hm_ids.index(p["hang_muc"]) % len(mau)] if p.get("hang_muc") in hm_ids else "#868e96"
+            if p["loai"] == "kich_thuoc":  # không có hình: khoanh chỗ đọc số, vẽ mảnh hình đối chiếu nếu có
+                cho = [k["vi_tri"] for k in p.get("kich_thuoc") or [] if k.get("vi_tri")
+                       and k.get("ban_ve", bv["id"]) == bv["id"] and k.get("trang", trang) == trang]
+                for x, y in cho:
+                    ve.rectangle([x - 14, y - 14, x + 14, y + 14], outline=c, width=2)
+                    ve.text((x + 16, y - 14), p["id"], fill=c)
+                dc = [tuple(x) for x in (p.get("doi_chieu") or {}).get("diem") or []]
+                if len(dc) > 1:
+                    kin = kich_thuoc.tinh(p)["kieu_hinh"] == "dien_tich"
+                    ve.line(dc + dc[:1] if kin else dc, fill=c, width=1)
+                continue
             pts = [tuple(x) for x in p["diem"]]
             if p["loai"] == "dai":
                 ve.line(pts, fill=c, width=4)
@@ -345,8 +362,10 @@ async def them_phep_do(thu_muc: str, ban_ve: str, trang: int, loai: str, diem: l
                        hang_muc: str | None = None, ten: str = "", chieu_cao: float | None = None,
                        day: float | None = None, he_so: float = 1.0, lo_mo: list[list[list[float]]] | None = None,
                        tru: list[dict[str, Any]] | None = None, ghi_chu: str = "") -> dict[str, Any]:
-    """Thêm một phép đo trên trang PDF. Khối lượng do code tính và trả về ngay (khoi_luong, hien_thi).
+    """Thêm một phép đo bằng ĐIỂM trên trang PDF. Khối lượng do code tính và trả về ngay (khoi_luong, hien_thi).
 
+    Bản vẽ có ghi kích thước thì dùng them_phep_do_kich_thuoc; công cụ này dành cho chỗ không ghi kích thước
+    (nói rõ trong ghi_chu), cho việc đếm và để đối chiếu.
     loai: "dai" (đường gấp khúc, m; có chieu_cao thì ra m2; thêm day thì ra m3),
           "dien_tich" (đa giác, m2), "the_tich" (đa giác x chieu_cao, m3), "dem" (mỗi điểm một cái).
     diem: [[x, y], ...] pixel trang. lo_mo: các đa giác trừ (cho dien_tich, the_tich).
@@ -365,22 +384,76 @@ async def them_phep_do(thu_muc: str, ban_ve: str, trang: int, loai: str, diem: l
     return out
 
 
+def _doi_chieu(diem: list | None, phep_do: str | None, nguong: float | None) -> dict[str, Any] | None:
+    if not diem and not phep_do:
+        if nguong is not None:
+            raise ValueError("nguong_lech chỉ dùng kèm doi_chieu_diem hoặc doi_chieu_phep_do.")
+        return None
+    return {"diem": diem, "phep_do": phep_do, "nguong_phan_tram": nguong}
+
+
+@mcp.tool(annotations=WRITES_FILE)
+async def them_phep_do_kich_thuoc(thu_muc: str, ban_ve: str, trang: int, bieu_thuc: str, don_vi_ket_qua: str,
+                                  kich_thuoc: list[dict[str, Any]], hang_muc: str | None = None, ten: str = "",
+                                  don_vi_ghi: str = "mm", chieu_cao: float | None = None, day: float | None = None,
+                                  tru: list[dict[str, Any]] | None = None, so_luong: int = 1, he_so: float = 1.0,
+                                  doi_chieu_diem: list[list[float]] | None = None, doi_chieu_phep_do: str | None = None,
+                                  nguong_lech: float | None = None, ghi_chu: str = "") -> dict[str, Any]:
+    """Tính khối lượng từ KÍCH THƯỚC GHI trên bản vẽ (ưu tiên dùng trước them_phep_do). Chép số, code tính.
+
+    bieu_thuc: "(5050 - 220) x (6750 - 220)". Chỉ có số, + - x / và ngoặc tròn. Số không ghi đơn vị là don_vi_ghi
+      ("mm" hoặc "m"); có thể ghi rõ 5,05m, 20mm. Dấu phẩy là phần thập phân. Số lần nhân viết kèm chữ "lần":
+      "2 lần x (4280 + 5780)". Không tự tính trước rồi ghi kết quả.
+    don_vi_ket_qua: đơn vị sau cùng "m", "m2", "m3", "cái"; code báo lỗi nếu biểu thức ra đơn vị khác.
+    kich_thuoc: MỌI kích thước đã dùng, kể cả chieu_cao, day: [{"ghi": "5050", "mo_ta": "trục 1-2", "vi_tri": [x, y]},
+      {"ghi": "220", "mo_ta": "dày tường", "nguon": "nguoi_dung"}]. nguon mặc định "ban_ve"; "nguoi_dung" chỉ khi người
+      dùng đã nói trong chat. Đọc ở tờ khác thì thêm ban_ve, trang. THIẾU SỐ THÌ HỎI NGƯỜI DÙNG, không đoán.
+    chieu_cao, day, tru (mét) như them_phep_do: m x chieu_cao ra m2, trừ cửa, x day ra m3; m2 x day (hoặc chieu_cao) ra m3.
+    so_luong: số cấu kiện giống nhau. he_so: ví dụ 2 cho trát hai mặt.
+    doi_chieu_diem: điểm đo đúng hình của biểu thức (đường cho m, đa giác cho m2, chưa tính cao, dày, trừ); hoặc
+      doi_chieu_phep_do: mã phép đo đã có cùng trang. nguong_lech: % cho phép, mặc định 1 (bản scan 2). Lệch quá ngưỡng thì
+      cảnh báo, báo người dùng cả hai số. Bỏ trống thì ghi "chưa đối chiếu".
+    """
+    try:
+        pd = {"ban_ve": ban_ve, "trang": trang, "loai": "kich_thuoc", "bieu_thuc": bieu_thuc, "don_vi_ghi": don_vi_ghi,
+              "don_vi_ket_qua": don_vi_ket_qua, "kich_thuoc": kich_thuoc, "hang_muc": hang_muc, "ten": ten,
+              "chieu_cao": chieu_cao, "day": day, "tru": tru, "so_luong": so_luong, "he_so": he_so, "ghi_chu": ghi_chu,
+              "doi_chieu": _doi_chieu(doi_chieu_diem, doi_chieu_phep_do, nguong_lech)}
+        return _gon_phep_do(await _call(du_an.them_phep_do, thu_muc, pd))
+    except Exception as exc:  # noqa: BLE001
+        return _error(exc)
+
+
 @mcp.tool(annotations=MODIFIES_MODEL)
 async def sua_phep_do(thu_muc: str, phep_do: str, ten: str | None = None, hang_muc: str | None = None,
                       diem: list[list[float]] | None = None, chieu_cao: float | None = None, day: float | None = None,
                       he_so: float | None = None, lo_mo: list[list[list[float]]] | None = None,
                       tru: list[dict[str, Any]] | None = None, ghi_chu: str | None = None,
-                      bo_truong: list[str] | None = None) -> dict[str, Any]:
-    """Sửa một phép đo (pdN). Chỉ truyền trường cần đổi; bo_truong=["chieu_cao", "lo_mo", ...] để xóa trường.
+                      bo_truong: list[str] | None = None, bieu_thuc: str | None = None,
+                      don_vi_ghi: str | None = None, don_vi_ket_qua: str | None = None,
+                      kich_thuoc: list[dict[str, Any]] | None = None, so_luong: int | None = None,
+                      doi_chieu_diem: list[list[float]] | None = None, doi_chieu_phep_do: str | None = None,
+                      nguong_lech: float | None = None) -> dict[str, Any]:
+    """Sửa một phép đo (pdN). Chỉ truyền trường cần đổi; bo_truong=["chieu_cao", "lo_mo", "doi_chieu", ...] để xóa trường.
+
+    bieu_thuc, don_vi_ghi, don_vi_ket_qua, kich_thuoc, so_luong, doi_chieu_*, nguong_lech chỉ dùng cho phép đo theo kích
+    thước ghi (xem them_phep_do_kich_thuoc); kich_thuoc thay cả danh sách cũ. diem, lo_mo chỉ dùng cho phép đo bằng điểm.
 
     Trả khối lượng mới và bản trước khi sửa (truoc_khi_sua) để đối chiếu.
     """
     thay: dict[str, Any] = {k: v for k, v in {"ten": ten, "hang_muc": hang_muc, "diem": diem, "chieu_cao": chieu_cao,
                                                "day": day, "he_so": he_so, "lo_mo": lo_mo, "tru": tru,
-                                               "ghi_chu": ghi_chu}.items() if v is not None}
+                                               "ghi_chu": ghi_chu, "bieu_thuc": bieu_thuc, "don_vi_ghi": don_vi_ghi,
+                                               "don_vi_ket_qua": don_vi_ket_qua, "kich_thuoc": kich_thuoc,
+                                               "so_luong": so_luong}.items() if v is not None}
+    try:
+        if dc := _doi_chieu(doi_chieu_diem, doi_chieu_phep_do, nguong_lech):
+            thay["doi_chieu"] = dc
+    except ValueError as exc:
+        return _error(exc)
     for k in bo_truong or []:
-        if k not in ("chieu_cao", "day", "lo_mo", "tru", "hang_muc"):
-            return _error(ValueError("bo_truong chỉ nhận: chieu_cao, day, lo_mo, tru, hang_muc."))
+        if k not in ("chieu_cao", "day", "lo_mo", "tru", "hang_muc", "doi_chieu"):
+            return _error(ValueError("bo_truong chỉ nhận: chieu_cao, day, lo_mo, tru, hang_muc, doi_chieu."))
         thay[k] = None
     if not thay:
         return _error(ValueError("Không có gì để sửa."))
@@ -433,6 +506,8 @@ async def liet_ke_phep_do(thu_muc: str, ban_ve: str | None = None, trang: int | 
             g = _gon_phep_do(du_an.ket_qua_phep_do(data, p))
             if kem_toa_do:
                 g["diem"] = p.get("diem")
+                if p.get("doi_chieu"):
+                    g["doi_chieu"] = p["doi_chieu"]
                 if p.get("lo_mo"):
                     g["lo_mo"] = p["lo_mo"]
             ds.append(g)
@@ -464,7 +539,8 @@ async def tong_hop_khoi_luong(thu_muc: str) -> dict[str, Any]:
 @mcp.tool(annotations=READ_ONLY)
 async def kiem_tra_du_an(thu_muc: str) -> dict[str, Any]:
     """Soát dự án trước khi xuất: trang chưa hiệu chỉnh tỷ lệ, hạng mục trống, phép đo chưa gắn hạng mục,
-    đơn vị không khớp, đa giác tự cắt, số bất thường, tệp nguồn DXF/IFC đã đổi."""
+    đơn vị không khớp, đa giác tự cắt, số bất thường, tệp nguồn DXF/IFC đã đổi, kích thước ghi lệch số đo đối chiếu
+    hoặc chưa đối chiếu."""
     try:
         path = du_an.kiem_thu_muc(thu_muc)
         data = await _call(du_an.doc, path)

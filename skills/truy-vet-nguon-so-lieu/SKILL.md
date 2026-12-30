@@ -19,6 +19,7 @@ description: Truy vết mỗi con số trong bảng khối lượng về nguồn
 |---|---|
 | Số của dòng Excel lấy từ đâu | Cột Ghi chú, nguồn: tên bản vẽ, trang, mã phép đo (pdN) |
 | Cách tính | Cột Diễn giải; `liet_ke_phep_do(kem_toa_do=true)` cho tọa độ |
+| Số tính theo kích thước ghi | `liet_ke_phep_do`: `bieu_thuc`, `kich_thuoc` (số ghi, nơi đọc, `ban_ve` hay `nguoi_dung`), `ket_qua_doi_chieu`; sheet Nguon |
 | Tỷ lệ dùng | `du-an.json` > ban_ve > trang > ty_le (cách hiệu chỉnh, hai điểm, khoảng cách, thời điểm, nguồn mcp hoặc web); sheet Nguon của Excel |
 | Ai thêm, sửa | Trường `nguon` (mcp: Claude, web: người đo trên giao diện), `tao_luc`, `sua_luc`; mục `lich_su` |
 | Phép đo đã xóa | Mục `da_xoa` trong du-an.json (bản đầy đủ), và `_backup/du-an_yymmdd-HHMM.json` |

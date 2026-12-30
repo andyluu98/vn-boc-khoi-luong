@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/andyluu98/vn-boc-khoi-luong/actions/workflows/ci.yml"><img src="https://github.com/andyluu98/vn-boc-khoi-luong/actions/workflows/ci.yml/badge.svg" alt="Kiểm thử tự động"></a>
-  <img src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.3.1-0a8ea0" alt="Phiên bản 0.3.1">
+  <img src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.4.0-0a8ea0" alt="Phiên bản 0.4.0">
   <img src="https://img.shields.io/badge/python-3.10%2B-1b2b4b" alt="Python 3.10 trở lên">
   <img src="https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-c99a2e" alt="Giấy phép MIT">
 </p>
@@ -34,6 +34,7 @@ VN Bóc Khối Lượng là công cụ mã nguồn mở hỗ trợ kỹ sư xây
 |---|---|
 | **Đọc ba loại hồ sơ** | Bản vẽ PDF, bản vẽ CAD (DXF), mô hình BIM (IFC) |
 | **Bóc tự động từ PDF xuất từ CAD** | Đọc tỷ lệ, đếm ký hiệu theo chú thích, đếm cửa, tính diện tích phòng, đọc bảng thống kê |
+| **Tính theo kích thước ghi** | Khối lượng tính từ các số ghi trên bản vẽ, có đối chiếu với số đo trên trang |
 | **Truy xuất nguồn số liệu** | Mỗi khối lượng kèm diễn giải, tên bản vẽ, trang hoặc layer và mã phép đo |
 | **Gợi ý mã hiệu định mức** | Tra theo Thông tư 38/2026/TT-BXD, kèm phụ lục và số trang để kỹ sư đối chiếu |
 | **Xuất Excel hoàn chỉnh** | Bảng khối lượng có công thức, bảng tổng hợp, nguồn số liệu và thuyết minh |
@@ -77,7 +78,7 @@ sequenceDiagram
 
     K->>C: Yêu cầu bằng tiếng Việt
     C->>P: Chọn bản vẽ, hạng mục, thao tác
-    P->>P: Tính từ tọa độ và tỷ lệ
+    P->>P: Tính từ kích thước ghi, tọa độ và tỷ lệ
     P-->>C: Khối lượng kèm nguồn
     C-->>K: Trình kết quả, nêu điểm cần xác nhận
     K->>C: Chấp thuận hoặc điều chỉnh
@@ -100,6 +101,18 @@ flowchart LR
 ```
 
 Ví dụ trên lấy từ dự án mẫu [`vi-du/nha-mau`](vi-du/nha-mau).
+
+## Tính theo kích thước ghi trên bản vẽ
+
+Khi bản vẽ có ghi kích thước, khối lượng được tính từ chính các số đó. Số đo trên trang dùng để đối chiếu, hoặc để tính cho những vị trí không ghi kích thước.
+
+```text
+Phòng khách: (5,05 - 0,22) x (6,75 - 0,22) = 31,54 m2
+```
+
+- Claude đọc các số ghi và chọn phép tính; chương trình đổi đơn vị, tính kết quả và lập diễn giải.
+- Mỗi kích thước được lưu kèm nơi đọc. Kích thước còn thiếu, chẳng hạn chiều dày tường, được hỏi người dùng.
+- Khi kết quả lệch so với số đo quá 1% (bản scan: 2%), chương trình cảnh báo và nêu cả hai số để kỹ sư quyết định.
 
 ## Bóc tự động từ bản vẽ PDF
 
@@ -189,9 +202,10 @@ Xem đầy đủ quy trình và câu lệnh tại [Hướng dẫn sử dụng](d
 
 ## Phạm vi và giới hạn
 
-- **Trạng thái:** bản thử nghiệm 0.3.1, đã qua 279 bài kiểm thử tự động trên bộ bản vẽ mẫu có đáp án.
+- **Trạng thái:** bản thử nghiệm 0.4.0, đã qua 355 bài kiểm thử tự động trên bộ bản vẽ mẫu có đáp án.
 - **Giao diện đo:** công cụ mặc định chạy ngầm, giao diện chỉ mở khi người dùng yêu cầu.
-- **Bản vẽ scan:** Claude đọc ảnh và lấy điểm đo theo kích thước ghi trên bản vẽ; kỹ sư cần đối chiếu kết quả.
+- **Kích thước ghi:** chương trình không tự xác nhận số do Claude đọc; việc đối chiếu với số đo giúp phát hiện số đọc sai.
+- **Bản vẽ scan:** Claude đọc kích thước ghi từ ảnh trang; kỹ sư cần đối chiếu kết quả.
 - **Tệp DWG:** cần lưu sang DXF trước khi đọc.
 - **Cốt thép:** lấy theo bảng thống kê của bản vẽ kết cấu, không đo trên mặt bằng.
 - **Bảo mật:** tệp bản vẽ được xử lý trên máy; phần chữ, hình ảnh và số liệu mà công cụ trả về được gửi đến mô hình AI đang sử dụng.
@@ -202,7 +216,7 @@ Xem đầy đủ quy trình và câu lệnh tại [Hướng dẫn sử dụng](d
 | Tài liệu | Nội dung |
 |---|---|
 | [Hướng dẫn sử dụng](docs/01_huong-dan-su-dung.md) | Quy trình từng bước, câu lệnh mẫu, giao diện đo, bóc tự động |
-| [Tham chiếu kỹ thuật](docs/02_tham-chieu-ky-thuat.md) | 33 công cụ MCP, 9 skill, cấu trúc dữ liệu, an toàn, phát triển |
+| [Tham chiếu kỹ thuật](docs/02_tham-chieu-ky-thuat.md) | 34 công cụ MCP, 9 skill, cấu trúc dữ liệu, an toàn, phát triển |
 | [Cài đặt và xử lý lỗi](docs/03_cai-dat-va-xu-ly-loi.md) | Cài đặt chi tiết, bảng lỗi thường gặp, gỡ cài đặt |
 
 Báo lỗi hoặc đề xuất: [Issues](https://github.com/andyluu98/vn-boc-khoi-luong/issues).

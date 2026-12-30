@@ -69,7 +69,8 @@ def kiem_tra(data: dict[str, Any], thu_muc: Path | None = None) -> dict[str, Any
     def them(ds: list, ma: str, noi_dung: str, doi_tuong: str | None = None) -> None:
         ds.append({"ma": ma, "noi_dung": noi_dung, "doi_tuong": doi_tuong})
 
-    trang_co_do: set[tuple[str, int]] = {(p["ban_ve"], p["trang"]) for p in data["phep_do"] if p.get("loai") != "tep"}
+    trang_co_do: set[tuple[str, int]] = {(p["ban_ve"], p["trang"]) for p in data["phep_do"]
+                                         if p.get("loai") not in ("tep", "kich_thuoc")}
     for bv in data["ban_ve"]:
         if thu_muc is not None and not du_an.duong_dan_ban_ve(thu_muc, bv).is_file():
             them(loi, "thieu_tep_ban_ve", f"Không thấy tệp bản vẽ {bv['tep']}.", bv["id"])
@@ -103,12 +104,30 @@ def kiem_tra(data: dict[str, Any], thu_muc: Path | None = None) -> dict[str, Any
                          f"{d['phep_do']} lớn gấp {d['gia_tri'] / trung_vi:.0f} lần trung vị của hạng mục '{g['ten']}'. "
                          "Kiểm tra lại điểm đo, tỷ lệ, hệ số.", d["phep_do"])
 
+    # phép đo chỉ dùng để đối chiếu thì không cần hạng mục; cùng hạng mục với số nó đối chiếu thì bị cộng hai lần
+    tham_chieu: dict[str, list[dict[str, Any]]] = {}
+    for p in kq["phep_do"]:
+        if p.get("loai") == "kich_thuoc" and (p.get("doi_chieu") or {}).get("phep_do"):
+            tham_chieu.setdefault(p["doi_chieu"]["phep_do"], []).append(p)
+    for q in kq["phep_do"]:
+        for p in tham_chieu.get(q["id"], []):
+            if q.get("hang_muc") and q["hang_muc"] == p.get("hang_muc"):
+                them(loi, "cong_trung_doi_chieu",
+                     f"{p['id']} (kích thước ghi) và {q['id']} (đo tọa độ, dùng để đối chiếu) cùng một hạng mục nên bị cộng "
+                     "hai lần. Hỏi người dùng giữ số nào, rồi gỡ hạng mục của phép đo kia.", p["id"])
     for p in kq["phep_do_chua_gan_hang_muc"]:
+        if p["id"] in tham_chieu:
+            continue
         them(canh_bao, "chua_gan_hang_muc", f"Phép đo {p['id']} ({p.get('ten') or p['loai']}) chưa gắn hạng mục.", p["id"])
 
     bv_theo_id = {b["id"]: b for b in data["ban_ve"]}
     for p in kq["phep_do"]:
+        dc = p.get("ket_qua_doi_chieu") or {}
         for text in p["canh_bao"]:
+            if text == dc.get("noi_dung"):
+                them(canh_bao, "doi_chieu_lech" if dc["trang_thai"] == "lech" else "doi_chieu_khong_tinh_duoc",
+                     f"{p['id']}: {text}", p["id"])
+                continue
             if "chưa hiệu chỉnh" in text:
                 continue
             them(loi if ("tự cắt" in text or "âm" in text) else canh_bao, "phep_do", f"{p['id']}: {text}", p["id"])
@@ -138,6 +157,11 @@ def kiem_tra(data: dict[str, Any], thu_muc: Path | None = None) -> dict[str, Any
                          f"{p['id']}: diện tích gần bằng cả tờ giấy. Kiểm tra tỷ lệ và điểm đo.", p["id"])
         if p.get("he_so", 1) > 50:
             them(canh_bao, "he_so_lon", f"{p['id']}: hệ số {p['he_so']:g} rất lớn.", p["id"])
+
+    chua = [p["id"] for p in kq["phep_do"] if (p.get("ket_qua_doi_chieu") or {}).get("trang_thai") == "chua_doi_chieu"]
+    if chua:
+        them(nhac, "chua_doi_chieu",
+             f"{len(chua)} phép đo theo kích thước ghi chưa đối chiếu với số đo trên bản vẽ: {', '.join(chua)}.")
 
     tb = thong_bao_de_xuat(data)
     if tb:

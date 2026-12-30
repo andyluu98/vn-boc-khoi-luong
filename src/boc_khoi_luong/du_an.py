@@ -28,7 +28,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from . import do_luong
+from . import do_luong, kich_thuoc
 from .do_luong import LoiDoLuong
 
 TEN_TEP = "du-an.json"
@@ -458,11 +458,119 @@ def xoa_hang_muc(thu_muc: str | os.PathLike, ma: str, nguon: str = "web", ban_su
 # ---------------------------------------------------------------- phép đo
 
 TRUONG_SUA_DUOC = ("ten", "diem", "lo_mo", "tru", "chieu_cao", "day", "he_so", "hang_muc", "ghi_chu", "loai")
+TRUONG_SUA_KICH_THUOC = ("ten", "bieu_thuc", "don_vi_ghi", "don_vi_ket_qua", "kich_thuoc", "doi_chieu", "so_luong", "tru",
+                         "chieu_cao", "day", "he_so", "hang_muc", "ghi_chu")
 
 
-def _chuan_hoa_phep_do(data: dict[str, Any], pd: dict[str, Any]) -> dict[str, Any]:
+def _kiem_trong_trang(bv: dict[str, Any], tt: dict[str, Any], diem: list) -> None:
+    for x, y in diem:
+        if not (-1 <= x <= tt["rong_px"] + 1 and -1 <= y <= tt["cao_px"] + 1):
+            raise LoiDuAn(f"Điểm ({x:g}, {y:g}) nằm ngoài trang ({tt['rong_px']} x {tt['cao_px']} pixel ở {bv['dpi']} DPI).")
+
+
+def _kiem_he_so(he_so: Any) -> float:
+    try:
+        he_so = float(1 if he_so is None else he_so)
+    except (TypeError, ValueError) as exc:
+        raise LoiDuAn("he_so phải là số.") from exc
+    if not (0 < he_so <= 10000):
+        raise LoiDuAn("he_so phải lớn hơn 0 (ví dụ 2 cho trát hai mặt, số tầng giống nhau).")
+    return he_so
+
+
+def la_ban_scan(thu_muc: Path, bv: dict[str, Any], trang: int) -> bool:
+    """Trang chỉ có ảnh, không có nét vẽ. Không đọc được nét thì coi là không phải (ngưỡng đối chiếu chặt hơn)."""
+    from . import net_ve
+
+    try:
+        return net_ve.doc_trang(duong_dan_ban_ve(thu_muc, bv), trang, bv["dpi"]).la_ban_scan
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _dat_nguong_doi_chieu(thu_muc: Path, ban_ve: Any, trang: Any, dc: Any) -> dict[str, Any]:
+    """Chuẩn hóa đối chiếu và ghi kèm ngưỡng lệch: 1% cho PDF có nét, 2% cho bản scan, hoặc số người dùng chọn."""
+    if not isinstance(dc, dict) or bool(dc.get("diem")) == bool(dc.get("phep_do")):
+        raise LoiDuAn("Đối chiếu cần đúng một trong hai: các điểm đo trên trang, hoặc mã một phép đo đã có trên cùng trang.")
+    bv = tim_ban_ve(doc(thu_muc), ban_ve)
+    thong_tin_trang(bv, trang)
+    scan = la_ban_scan(thu_muc, bv, trang)
+    nguong = dc.get("nguong_phan_tram")
+    if nguong is None:
+        nguong = kich_thuoc.NGUONG_SCAN if scan else kich_thuoc.NGUONG_VECTOR
+    elif isinstance(nguong, bool) or not isinstance(nguong, (int, float)) or not 0 < nguong <= 10:
+        raise LoiDuAn("Ngưỡng lệch đối chiếu phải lớn hơn 0 và không quá 10 (phần trăm).")
+    goc = {"diem": dc["diem"]} if dc.get("diem") else {"phep_do": str(dc["phep_do"])}
+    return {**goc, "nguong_phan_tram": float(nguong), "ban_scan": scan}
+
+
+def _chuan_hoa_kich_thuoc(data: dict[str, Any], pd: dict[str, Any], doi_chieu_moi: bool = True) -> dict[str, Any]:
+    """Phép đo tính từ kích thước ghi: không có hình trên trang, giữ biểu thức và nơi đọc từng số."""
+    bv = tim_ban_ve(data, pd.get("ban_ve"))
+    trang = pd.get("trang")
+    tt = thong_tin_trang(bv, trang)
+    for key in ("diem", "lo_mo"):
+        if pd.get(key):
+            raise LoiDuAn(f"Phép đo theo kích thước ghi không dùng '{key}'. Điểm để đối chiếu đặt trong đối chiếu.")
+    don_vi_ghi = pd.get("don_vi_ghi") or "mm"
+    if don_vi_ghi not in kich_thuoc.DON_VI_GHI:
+        raise LoiDuAn("don_vi_ghi phải là 'mm' hoặc 'm'.")
+    so_luong = pd.get("so_luong", 1)
+    so_luong = 1 if so_luong is None else so_luong
+    if isinstance(so_luong, bool) or not isinstance(so_luong, (int, float)) or so_luong != int(so_luong) \
+            or not 1 <= so_luong <= 100000:
+        raise LoiDuAn("so_luong phải là số nguyên từ 1.")
+    ds = kich_thuoc.kiem_danh_sach(pd.get("kich_thuoc"), don_vi_ghi)
+    for k in ds:
+        bv_k = tim_ban_ve(data, k["ban_ve"]) if k.get("ban_ve") else bv
+        if k.get("ban_ve"):
+            k["ban_ve"] = bv_k["id"]
+            if not k.get("trang") and bv_k["id"] != bv["id"]:
+                raise LoiDuAn(f"Kích thước '{k['ghi']}' đọc ở bản vẽ khác thì cần ghi cả 'trang'.")
+        tt_k = thong_tin_trang(bv_k, k.get("trang", trang))
+        if k.get("vi_tri"):
+            _kiem_trong_trang(bv_k, tt_k, [k["vi_tri"]])
+    sach: dict[str, Any] = {
+        "id": pd.get("id"), "ban_ve": bv["id"], "trang": trang, "loai": "kich_thuoc",
+        "ten": str(pd.get("ten") or "").strip()[:200],
+        "bieu_thuc": str(pd.get("bieu_thuc") or "").strip(), "don_vi_ghi": don_vi_ghi,
+        "don_vi_ket_qua": pd.get("don_vi_ket_qua"), "kich_thuoc": ds, "so_luong": int(so_luong),
+        "he_so": _kiem_he_so(pd.get("he_so", 1)),
+        "hang_muc": tim_hang_muc(data, pd["hang_muc"])["id"] if pd.get("hang_muc") else None,
+        "ghi_chu": str(pd.get("ghi_chu") or "")[:1000],
+    }
+    for key in ("chieu_cao", "day"):
+        if pd.get(key) is not None:
+            sach[key] = do_luong._so_duong(pd[key], key)
+    if pd.get("tru"):
+        sach["tru"] = do_luong.kiem_tru(pd["tru"])
+    for key in ("tao_luc", "nguon"):
+        if pd.get(key):
+            sach[key] = pd[key]
+    kq = kich_thuoc.tinh(sach)
+    if pd.get("doi_chieu"):
+        dc = dict(pd["doi_chieu"])
+        if dc.get("diem"):
+            dc["diem"] = [list(p) for p in do_luong.kiem_diem(dc["diem"], 1, "điểm đối chiếu")]
+            _kiem_trong_trang(bv, tt, dc["diem"])
+        sach["doi_chieu"] = dc
+        if doi_chieu_moi:  # chỉ chặn khi vừa khai; phép đo tham chiếu bị xóa về sau thì kiem_tra báo
+            thu = kich_thuoc.doi_chieu(sach, kq, m_moi_px(bv, trang), _tham_chieu(data, sach))
+            if thu["trang_thai"] == "khong_tinh_duoc" and "chưa hiệu chỉnh tỷ lệ" not in thu["noi_dung"]:
+                raise LoiDuAn(thu["noi_dung"])
+    return sach
+
+
+def _tham_chieu(data: dict[str, Any], pd: dict[str, Any]) -> dict[str, Any] | None:
+    ma = (pd.get("doi_chieu") or {}).get("phep_do")
+    return next((p for p in data["phep_do"] if p["id"] == ma), None) if ma else None
+
+
+def _chuan_hoa_phep_do(data: dict[str, Any], pd: dict[str, Any], doi_chieu_moi: bool = True) -> dict[str, Any]:
     """Kiểm và chuẩn hóa một phép đo (không gồm loại 'tep'). Trả phép đo sạch."""
     loai = pd.get("loai")
+    if loai == "kich_thuoc":
+        return _chuan_hoa_kich_thuoc(data, pd, doi_chieu_moi)
     if loai not in ("dai", "dien_tich", "the_tich", "dem"):
         raise LoiDuAn("loai phải là dai, dien_tich, the_tich hoặc dem.")
     bv = tim_ban_ve(data, pd.get("ban_ve"))
@@ -470,9 +578,7 @@ def _chuan_hoa_phep_do(data: dict[str, Any], pd: dict[str, Any]) -> dict[str, An
     tt = thong_tin_trang(bv, trang)
     toi_thieu = {"dai": 2, "dien_tich": 3, "the_tich": 3, "dem": 1}[loai]
     diem = do_luong.kiem_diem(pd.get("diem"), toi_thieu)
-    for x, y in diem:
-        if not (-1 <= x <= tt["rong_px"] + 1 and -1 <= y <= tt["cao_px"] + 1):
-            raise LoiDuAn(f"Điểm ({x:g}, {y:g}) nằm ngoài trang ({tt['rong_px']} x {tt['cao_px']} pixel ở {bv['dpi']} DPI).")
+    _kiem_trong_trang(bv, tt, diem)
     sach: dict[str, Any] = {
         "id": pd.get("id"),
         "ban_ve": bv["id"],
@@ -484,14 +590,7 @@ def _chuan_hoa_phep_do(data: dict[str, Any], pd: dict[str, Any]) -> dict[str, An
         "hang_muc": None,
         "ghi_chu": str(pd.get("ghi_chu") or "")[:1000],
     }
-    he_so = pd.get("he_so", 1)
-    try:
-        he_so = float(1 if he_so is None else he_so)
-    except (TypeError, ValueError) as exc:
-        raise LoiDuAn("he_so phải là số.") from exc
-    if not (0 < he_so <= 10000):
-        raise LoiDuAn("he_so phải lớn hơn 0 (ví dụ 2 cho trát hai mặt, số tầng giống nhau).")
-    sach["he_so"] = he_so
+    sach["he_so"] = _kiem_he_so(pd.get("he_so", 1))
     if pd.get("hang_muc"):
         sach["hang_muc"] = tim_hang_muc(data, pd["hang_muc"])["id"]
     for key in ("chieu_cao", "day"):
@@ -526,6 +625,11 @@ def ket_qua_phep_do(data: dict[str, Any], pd: dict[str, Any]) -> dict[str, Any]:
             except LoiDoLuong as exc:
                 kq = {"gia_tri": None, "kieu": None, "don_vi": None, "dien_giai": "", "canh_bao": [str(exc)]}
     out = dict(pd)
+    if pd.get("loai") == "kich_thuoc" and kq["gia_tri"] is not None:
+        dc = kich_thuoc.doi_chieu(pd, kq, m_moi_px(bv, pd["trang"]), _tham_chieu(data, pd))
+        out["ket_qua_doi_chieu"] = dc
+        if dc["trang_thai"] in ("lech", "khong_tinh_duoc"):
+            kq["canh_bao"].append(dc["noi_dung"])
     out.update({"khoi_luong": kq["gia_tri"], "don_vi_do": kq["don_vi"], "kieu_do": kq["kieu"],
                 "hien_thi": f"{do_luong.so_vn(kq['gia_tri'])} {kq['don_vi']}" if kq["gia_tri"] is not None else "chưa tính được",
                 "dien_giai": kq["dien_giai"], "canh_bao": kq["canh_bao"]})
@@ -534,6 +638,10 @@ def ket_qua_phep_do(data: dict[str, Any], pd: dict[str, Any]) -> dict[str, Any]:
 
 def them_phep_do(thu_muc: str | os.PathLike, phep_do: dict[str, Any], nguon: str = "mcp",
                  ban_sua: int | None = None) -> dict[str, Any]:
+    if phep_do.get("loai") == "kich_thuoc" and phep_do.get("doi_chieu"):
+        phep_do = {**phep_do, "doi_chieu": _dat_nguong_doi_chieu(kiem_thu_muc(thu_muc), phep_do.get("ban_ve"),
+                                                                 phep_do.get("trang"), phep_do["doi_chieu"])}
+
     def _them(data: dict[str, Any]) -> dict[str, Any]:
         pd = dict(phep_do)
         pd["id"] = _ma_phep_do_moi(data)
@@ -570,9 +678,16 @@ def them_phep_do_tep(thu_muc: str | os.PathLike, tep: Path, nguon_so_lieu: str, 
 
 def sua_phep_do(thu_muc: str | os.PathLike, ma: str, thay_doi: dict[str, Any], nguon: str = "mcp",
                 ban_sua: int | None = None) -> dict[str, Any]:
-    la = [k for k in thay_doi if k not in TRUONG_SUA_DUOC]
+    hien_co = tim(doc(thu_muc)["phep_do"], ma, "phép đo")
+    duoc = TRUONG_SUA_KICH_THUOC if hien_co.get("loai") == "kich_thuoc" else TRUONG_SUA_DUOC
+    la = [k for k in thay_doi if k not in duoc]
     if la:
-        raise LoiDuAn(f"Không sửa được trường: {', '.join(la)}. Sửa được: {', '.join(TRUONG_SUA_DUOC)}.")
+        raise LoiDuAn(f"Không sửa được trường: {', '.join(la)}. Sửa được: {', '.join(duoc)}.")
+    if thay_doi.get("loai") == "kich_thuoc":
+        raise LoiDuAn("Không đổi phép đo theo tọa độ thành phép đo theo kích thước ghi: thêm phép đo mới.")
+    if thay_doi.get("doi_chieu"):
+        thay_doi = {**thay_doi, "doi_chieu": _dat_nguong_doi_chieu(kiem_thu_muc(thu_muc), hien_co["ban_ve"],
+                                                                   hien_co["trang"], thay_doi["doi_chieu"])}
 
     def _sua(data: dict[str, Any]) -> dict[str, Any]:
         pd = tim(data["phep_do"], ma, "phép đo")
@@ -584,11 +699,11 @@ def sua_phep_do(thu_muc: str | os.PathLike, ma: str, thay_doi: dict[str, Any], n
             return {**ket_qua_phep_do(data, pd), "truoc_khi_sua": cu}
         moi = dict(pd)
         for key, value in thay_doi.items():
-            if value is None and key in ("chieu_cao", "day", "lo_mo", "tru", "hang_muc"):
+            if value is None and key in ("chieu_cao", "day", "lo_mo", "tru", "hang_muc", "doi_chieu"):
                 moi.pop(key, None)
             else:
                 moi[key] = value
-        sach = _chuan_hoa_phep_do(data, moi)
+        sach = _chuan_hoa_phep_do(data, moi, "doi_chieu" in thay_doi)
         sach["sua_luc"] = bay_gio()
         pd.clear()
         pd.update(sach)
@@ -636,6 +751,8 @@ def them_de_xuat(thu_muc: str | os.PathLike, ds: list[dict[str, Any]], cong_cu: 
         lan = f"lan{data['so_lan_tu_dong']}"
         ket_qua = []
         for item in ds:
+            if item.get("loai") == "kich_thuoc":
+                raise LoiDuAn("Đề xuất tự động phải có hình trên bản vẽ; số theo kích thước ghi thêm thẳng thành phép đo.")
             pd = {k: v for k, v in item.items() if k not in TRUONG_DE_XUAT}
             pd["id"] = "dx_tam"
             pd["tao_luc"] = bay_gio()

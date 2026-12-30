@@ -26,9 +26,10 @@ description: Đọc bản vẽ PDF để chuẩn bị bóc khối lượng: khun
 1. `thong_tin_ban_ve`: khổ giấy, số trang, `ty_le_ghi_trong_chu` (gợi ý), trang có lớp chữ hay là bản scan.
 2. `doc_chu_trang`: đọc khung tên, ghi chú; `tu_khoa` để lấy vị trí (pixel) của kích thước tổng, ký hiệu cửa, tên phòng.
 3. `xem_trang` với `vung` để nhìn kỹ một khu vực (khung tên, đường kích thước).
-4. Chọn kích thước dài nhất, rõ nhất (kích thước tổng giữa hai trục) để hiệu chỉnh: `hieu_chinh_ty_le(cach="hai_diem")`. Hai điểm là hai vạch giới hạn của đường kích thước, không phải vị trí con chữ.
-5. So `tuong_duong` trả về với tỷ lệ ghi trên khung tên. Lệch quá 2% thì báo người dùng (PDF in không đúng khổ, hoặc chọn nhầm điểm).
-6. Trang là bản scan (không có lớp chữ): đọc bằng ảnh; mọi số đọc từ ảnh ghi `Cần xác nhận lại` và nhờ người dùng xác nhận.
+4. Bản vẽ có ghi kích thước thì khối lượng tính theo số ghi (`them_phep_do_kich_thuoc`); tỷ lệ dùng để đối chiếu và đo chỗ không ghi. Số còn thiếu như chiều dày tường thì hỏi người dùng.
+5. Chọn kích thước dài nhất, rõ nhất (kích thước tổng giữa hai trục) để hiệu chỉnh: `hieu_chinh_ty_le(cach="hai_diem")`. Hai điểm là hai vạch giới hạn của đường kích thước, không phải vị trí con chữ.
+6. So `tuong_duong` trả về với tỷ lệ ghi trên khung tên. Lệch quá 2% thì báo người dùng (PDF in không đúng khổ, hoặc chọn nhầm điểm).
+7. Trang là bản scan (không có lớp chữ): đọc bằng ảnh; mọi số đọc từ ảnh ghi `Cần xác nhận lại` và nhờ người dùng xác nhận.
 
 ## Không làm
 

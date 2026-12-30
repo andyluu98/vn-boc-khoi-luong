@@ -11,7 +11,7 @@ from conftest import goi_cong_cu as call
 
 EXPECTED_TOOLS = {
     "kiem_tra_moi_truong", "tao_du_an", "mo_du_an", "them_ban_ve", "thong_tin_ban_ve", "doc_chu_trang", "xem_trang",
-    "hieu_chinh_ty_le", "them_hang_muc", "sua_hang_muc", "them_phep_do", "sua_phep_do", "xoa_phep_do",
+    "hieu_chinh_ty_le", "them_hang_muc", "sua_hang_muc", "them_phep_do", "them_phep_do_kich_thuoc", "sua_phep_do", "xoa_phep_do",
     "liet_ke_phep_do", "tong_hop_khoi_luong", "kiem_tra_du_an", "boc_dxf", "goi_y_ma_hieu", "boc_ifc", "gan_khoi_luong_tu_tep",
     "xuat_excel", "mo_giao_dien_do",
     # bóc tự động

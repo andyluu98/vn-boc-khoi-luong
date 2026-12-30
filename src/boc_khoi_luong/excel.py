@@ -27,7 +27,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from . import do_luong, du_an, du_toan, tong_hop
+from . import do_luong, du_an, du_toan, kich_thuoc, tong_hop
 
 FONT = "Times New Roman"
 THIN = Side(style="thin", color="808080")
@@ -39,6 +39,8 @@ SO = "#,##0.000"
 TIEN = "#,##0"
 CHO_BO_SUNG = "[Chờ bổ sung]"
 CAN_XAC_NHAN = "Cần xác nhận lại"
+TRANG_THAI_DOI_CHIEU = {"khop": "Đã đối chiếu, đạt", "lech": f"{CAN_XAC_NHAN}: đối chiếu lệch quá ngưỡng",
+                        "chua_doi_chieu": "Chưa đối chiếu", "khong_tinh_duoc": f"{CAN_XAC_NHAN}: chưa đối chiếu được"}
 _NUMBERED = re.compile(r"^(\d{2,3})_")
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
@@ -123,7 +125,12 @@ def nguon_phep_do(data: dict[str, Any], p: dict[str, Any]) -> str:
         return f"{p.get('nguon_so_lieu', '')} ({p['id']})"
     bv = next((b for b in data["ban_ve"] if b["id"] == p["ban_ve"]), None)
     ten = bv["ten"] if bv else p["ban_ve"]
-    return f"{ten}, trang {p['trang']} ({p['id']})"
+    nguon = f"{ten}, trang {p['trang']} ({p['id']})"
+    if p.get("loai") == "kich_thuoc":
+        doc_o = kich_thuoc.mo_ta_nguon(p, {b["id"]: b["ten"] for b in data["ban_ve"]})
+        nguon += f". {doc_o}" if doc_o else ""
+        nguon += f". {TRANG_THAI_DOI_CHIEU.get((p.get('ket_qua_doi_chieu') or {}).get('trang_thai'), CAN_XAC_NHAN)}"
+    return nguon
 
 
 def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str | None = None,
@@ -144,7 +151,8 @@ def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str 
     ws.title = "BangKhoiLuong"
     ws.cell(row=1, column=1, value=f"BẢNG TÍNH KHỐI LƯỢNG: {_chu(data['ten'])}").font = Font(name=FONT, bold=True, size=14)
     ws.cell(row=2, column=1, value=(
-        "Khối lượng đo trên bản vẽ bằng boc-khoi-luong; mọi con số do chương trình tính từ tọa độ đo và tỷ lệ đã hiệu chỉnh. "
+        "Khối lượng lập bằng boc-khoi-luong; mọi con số do chương trình tính từ kích thước ghi trên bản vẽ, từ tọa độ đo và "
+        "tỷ lệ đã hiệu chỉnh, hoặc từ tệp DXF, IFC. "
         f"Mã hiệu, đơn giá chưa có ghi {CHO_BO_SUNG}. Kỹ sư kiểm tra, duyệt trước khi sử dụng."
     )).font = Font(name=FONT, italic=True, size=10)
     ws.cell(row=2, column=1).data_type = "s"
@@ -220,11 +228,13 @@ def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str 
     if kq["phep_do_chua_gan_hang_muc"]:
         _o(ws, row, 3, "PHÉP ĐO CHƯA GẮN HẠNG MỤC (không cộng vào bảng)", bold=True, fill=GROUP_FILL)
         row += 1
+        dung_doi_chieu = {(p.get("doi_chieu") or {}).get("phep_do") for p in kq["phep_do"]}
         for p in kq["phep_do_chua_gan_hang_muc"]:
             _o(ws, row, 4, _chu(p["don_vi_do"] or ""))
             _o(ws, row, 5, _chu(f"- {p.get('ten') or 'Phép đo'}: {p['dien_giai']}"), wrap=True)
             _o(ws, row, 6, p["khoi_luong"], fmt=SO)
-            _o(ws, row, 9, _chu(f"{CAN_XAC_NHAN}: chưa gắn hạng mục. {nguon_phep_do(data, p)}"), wrap=True)
+            _o(ws, row, 9, _chu(("Chỉ dùng để đối chiếu" if p["id"] in dung_doi_chieu
+                                 else f"{CAN_XAC_NHAN}: chưa gắn hạng mục") + f". {nguon_phep_do(data, p)}"), wrap=True)
             row += 1
     dong_cuoi_bang = row - 1
     ws.freeze_panes = "A6"
@@ -272,7 +282,7 @@ def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str 
         ("Thời điểm xuất", datetime.now().strftime("%d/%m/%Y %H:%M")),
         ("Số lần sửa dự án", str(data["ban_sua"])),
         ("Công cụ", "boc-khoi-luong (MCP và giao diện đo trên máy)"),
-        ("Cách tính", "Chiều dài đường gấp khúc, diện tích đa giác (công thức Gauss), đếm điểm; quy đổi pixel sang mét "
+        ("Cách tính", "Theo kích thước ghi: biểu thức các số ghi trên bản vẽ, đổi sang mét. Theo tọa độ: chiều dài đường gấp khúc, diện tích đa giác (công thức Gauss), đếm điểm; quy đổi pixel sang mét "
                       "theo tỷ lệ đã hiệu chỉnh từng trang. Tính trên số đầy đủ, ô Excel chỉ định dạng 3 chữ số thập phân."),
         ("Mã hiệu, đơn giá", f"{CHO_BO_SUNG}: kỹ sư điền theo định mức, đơn giá đơn vị áp dụng. Công cụ không tự điền."),
         ("Kiểm tra trước khi xuất", f"{kiem['so_loi']} lỗi, {kiem['so_canh_bao']} cảnh báo, {kiem['so_nhac']} nhắc. {kiem['ket_luan']}"),
@@ -294,6 +304,11 @@ def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str 
             else:
                 mo_ta = "chưa hiệu chỉnh tỷ lệ"
             dong.append((f"Bản vẽ {bv['id']} trang {so}", f"{bv['ten']} ({bv['tep']}, {tt['kho_giay']}): {mo_ta}"))
+    for p in kq["phep_do"]:
+        if p.get("loai") == "kich_thuoc":
+            dong.append((f"Kích thước ghi {p['id']}", ". ".join(x.rstrip(".") for x in (
+                f"{p.get('ten') or 'Phép đo'}: {p['bieu_thuc']} (số không ghi đơn vị là {p['don_vi_ghi']})",
+                nguon_phep_do(data, p), (p.get("ket_qua_doi_chieu") or {}).get("noi_dung", "")) if x) + "."))
     for i, v in enumerate(kiem["loi"] + kiem["canh_bao"], start=1):
         dong.append((f"Vấn đề {i}", v["noi_dung"]))
     dong.append(("Lưu ý", "Bảng khối lượng phục vụ học tập và lập dự toán nháp. Đối chiếu hồ sơ thiết kế và "
@@ -324,6 +339,23 @@ def xuat(thu_muc_du_an: str, thu_muc_xuat: str | None = None, bang_don_gia: str 
     return out
 
 
+def _doi_chieu_thuyet_minh(ghi: list[dict[str, Any]], so_toa_do: int) -> str:
+    dem = f"{len(ghi)} phép đo tính theo kích thước ghi, {so_toa_do} phép đo tính theo tọa độ trên trang."
+    if not ghi:
+        return dem
+    theo: dict[str, list[dict[str, Any]]] = {}
+    for p in ghi:
+        theo.setdefault((p.get("ket_qua_doi_chieu") or {}).get("trang_thai", "khong_tinh_duoc"), []).append(p)
+    ra = [dem]
+    if theo.get("khop"):
+        ra.append(f"Đã đối chiếu, trong ngưỡng: {', '.join(p['id'] for p in theo['khop'])}.")
+    for p in theo.get("lech", []) + theo.get("khong_tinh_duoc", []):
+        ra.append(f"{CAN_XAC_NHAN} {p['id']}: " + ((p.get("ket_qua_doi_chieu") or {}).get("noi_dung") or "; ".join(p["canh_bao"])))
+    if theo.get("chua_doi_chieu"):
+        ra.append(f"Chưa đối chiếu: {', '.join(p['id'] for p in theo['chua_doi_chieu'])}.")
+    return "\n".join(ra)
+
+
 def _sheet_thuyet_minh(wb, data: dict[str, Any], kq: dict[str, Any], kiem: dict[str, Any]) -> None:
     """Thuyết minh xác định khối lượng, trình bày theo các nội dung nêu ở Mục I Hướng dẫn kèm Quyết định 1041/QĐ-BXD."""
     ws = wb.create_sheet("ThuyetMinh")
@@ -336,9 +368,15 @@ def _sheet_thuyet_minh(wb, data: dict[str, Any], kq: dict[str, Any], kiem: dict[
     phep_do = [p for p in kq["phep_do"] if p.get("hang_muc")]
     tep = sorted({Path(p["tep"]).name for p in phep_do if p.get("loai") == "tep"})
     dung = {p["ban_ve"] for p in phep_do if p.get("loai") != "tep"}
+    dung |= {k["ban_ve"] for p in phep_do for k in p.get("kich_thuoc") or [] if k.get("ban_ve")}
     ban_ve = [f"{b['ten']} ({Path(b['tep']).name})" for b in data["ban_ve"] if b["id"] in dung]
     cach = []
-    if ban_ve:
+    ghi = [p for p in phep_do if p.get("loai") == "kich_thuoc"]
+    toa_do = [p for p in phep_do if p.get("loai") not in ("tep", "kich_thuoc")]
+    if ghi:
+        cach.append("Tính theo kích thước ghi trên bản vẽ: chương trình tính biểu thức từ các số đã đọc, "
+                    "nơi đọc từng số ghi ở sheet Nguon.")
+    if toa_do:
         cach.append("Đo tọa độ trên bản vẽ PDF đã hiệu chỉnh tỷ lệ từng trang: chiều dài đường gấp khúc, diện tích đa giác, đếm điểm.")
     if any(t.lower().endswith(".dxf") for t in tep):
         cach.append("Đọc đối tượng trong tệp DXF: tổng chiều dài, diện tích hình kín theo layer; đếm block theo tên.")
@@ -348,7 +386,12 @@ def _sheet_thuyet_minh(wb, data: dict[str, Any], kq: dict[str, Any], kiem: dict[
     ten_hm = {h["id"]: h["ten"] for h in data["hang_muc"]}
     dung_chung: dict[str, list[str]] = {}
     for p in phep_do:
-        khoa = f"{p['tep']}|{p['nguon_so_lieu']}" if p.get("loai") == "tep" else f"{p['ban_ve']}|{p['trang']}|{p['loai']}|{p['diem']}"
+        if p.get("loai") == "tep":
+            khoa = f"{p['tep']}|{p['nguon_so_lieu']}"
+        elif p.get("loai") == "kich_thuoc":
+            khoa = f"{p['ban_ve']}|{p['trang']}|kich_thuoc|{p['ten'].lower()}|{p['don_vi_ghi']}|{p['bieu_thuc']}"
+        else:
+            khoa = f"{p['ban_ve']}|{p['trang']}|{p['loai']}|{p['diem']}"
         dung_chung.setdefault(khoa, []).append(f"{ten_hm.get(p['hang_muc'], p['hang_muc'])} ({p['id']})")
     trung = ["; ".join(v) for v in dung_chung.values() if len(v) > 1]
     thieu_ma = sum(not g["ma_hieu"] for g in kq["theo_hang_muc"])
@@ -359,6 +402,7 @@ def _sheet_thuyet_minh(wb, data: dict[str, Any], kq: dict[str, Any], kiem: dict[
         ("Căn cứ: bản vẽ, mô hình", "\n".join(ban_ve + tep) or f"{CHO_BO_SUNG}: chưa có phép đo"),
         ("Căn cứ: chỉ dẫn kỹ thuật, tiêu chuẩn", f"{CHO_BO_SUNG}: kỹ sư ghi theo hồ sơ thiết kế"),
         ("Phương pháp xác định", "\n".join(cach) or f"{CHO_BO_SUNG}: chưa có phép đo"),
+        ("Đối chiếu kích thước ghi", _doi_chieu_thuyet_minh(ghi, len(toa_do))),
         ("Truy xuất số liệu", "Mỗi dòng ở sheet BangKhoiLuong ghi diễn giải, bản vẽ, trang hoặc layer và mã phép đo. "
                               "Tệp DXF, IFC lưu kèm mã băm để phát hiện tệp đã thay đổi."),
         ("Phạm vi tính, tránh trùng lặp", ("Số liệu nguồn dùng cho nhiều hạng mục, cần kỹ sư xác nhận:\n" + "\n".join(trung))

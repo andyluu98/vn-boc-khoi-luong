@@ -5,7 +5,8 @@
 const $ = (s) => document.querySelector(s);
 const SVG = "http://www.w3.org/2000/svg";
 const MAU = ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5", "#0c8599", "#c2255c", "#5c940d", "#e8590c", "#3b5bdb"];
-const TEN_LOAI = { dai: "Dài", dien_tich: "Diện tích", the_tich: "Thể tích", dem: "Đếm", tep: "Từ tệp" };
+const TEN_LOAI = { dai: "Dài", dien_tich: "Diện tích", the_tich: "Thể tích", dem: "Đếm", tep: "Từ tệp", kich_thuoc: "Kích thước ghi" };
+const coHinh = (p) => !["tep", "kich_thuoc"].includes(p.loai); // hai loại này không có điểm để vẽ, sửa
 const HUONG_DAN = {
   chon: "Kéo để di chuyển bản vẽ, lăn chuột để phóng to. Nhấp vào một phép đo để chọn; kéo các điểm vuông để sửa.",
   ty_le: "Nhấp 2 điểm ở hai đầu một kích thước đã biết (ví dụ đường kích thước 10000), rồi nhập khoảng cách thật bằng mét.",
@@ -241,11 +242,19 @@ function veChiTiet() {
   for (const c of p.canh_bao || []) {
     const w = document.createElement("div"); w.className = "canh-bao"; w.textContent = c; box.append(w);
   }
+  if (p.loai === "kich_thuoc") {
+    const dong = [`Biểu thức: ${p.bieu_thuc} (${p.don_vi_ghi})`];
+    for (const k of p.kich_thuoc || []) {
+      dong.push(`${k.ghi}${k.mo_ta ? " " + k.mo_ta : ""}: ${k.nguon === "nguoi_dung" ? "người dùng cho biết" : "đọc trên bản vẽ"}`);
+    }
+    if (p.ket_qua_doi_chieu && ["khop", "chua_doi_chieu"].includes(p.ket_qua_doi_chieu.trang_thai)) dong.push(p.ket_qua_doi_chieu.noi_dung);
+    for (const d of dong) { const x = document.createElement("div"); x.className = "phu"; x.textContent = d; box.append(x); }
+  }
   const f = document.createElement("form");
   f.append(oNhap("Tên", "ten", p.ten));
   const labHm = document.createElement("label"); labHm.textContent = "Hạng mục"; labHm.append(chonHangMuc(p.hang_muc));
   f.append(labHm);
-  if (p.loai !== "tep") {
+  if (coHinh(p)) {
     const hang = document.createElement("div"); hang.className = "hang";
     if (p.loai === "dai" || p.loai === "the_tich") hang.append(oNhap("Chiều cao (m)", "chieu_cao", p.chieu_cao, "number"));
     if (p.loai === "dai") hang.append(oNhap("Dày (m)", "day", p.day, "number"));
@@ -278,7 +287,7 @@ function veChiTiet() {
     const thay = { ten: f.elements.ten.value, hang_muc: f.elements.hang_muc.value || null, ghi_chu: f.elements.ghi_chu.value };
     const so = (k) => f.elements[k] && f.elements[k].value !== "" ? Number(f.elements[k].value) : null;
     thay.he_so = so("he_so") || 1;
-    if (p.loai !== "tep") {
+    if (coHinh(p)) {
       if (f.elements.chieu_cao) thay.chieu_cao = so("chieu_cao");
       if (f.elements.day) thay.day = so("day");
       if (f.elements.tru) {
@@ -633,7 +642,7 @@ function veSvg() {
   if (!S.bv || !S.w) return;
   const k = 1 / S.zoom;
   for (const p of phepDoTrang()) {
-    if (p.loai === "tep") continue;
+    if (!coHinh(p)) continue;
     const mau = mauHm(p.hang_muc);
     const chon = p.id === S.chon;
     const g = svgEl("g", { "data-id": p.id }, svg);

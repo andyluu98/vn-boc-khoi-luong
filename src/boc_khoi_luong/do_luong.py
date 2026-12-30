@@ -19,6 +19,7 @@ LOAI_PHEP_DO = {
     "the_tich": "Thể tích (diện tích đa giác x chiều cao)",
     "dem": "Đếm (mỗi điểm một cái)",
     "tep": "Số liệu tính từ tệp DXF, IFC",
+    "kich_thuoc": "Tính từ kích thước ghi trên bản vẽ",
 }
 
 INCH_M = 0.0254
@@ -268,6 +269,10 @@ def tinh_phep_do(pd: dict[str, Any], m_moi_px: float | None) -> dict[str, Any]:
     Phép đo trên bản vẽ chưa hiệu chỉnh tỷ lệ (trừ loại đếm) trả gia_tri None.
     """
     loai = pd.get("loai")
+    if loai == "kich_thuoc":
+        from . import kich_thuoc
+
+        return kich_thuoc.tinh(pd)
     he_so = float(pd.get("he_so") or 1.0)
     canh_bao: list[str] = []
     phan: list[str] = []

@@ -1,6 +1,6 @@
 ---
 name: boc-khoi-luong
-description: Bóc khối lượng xây dựng từ bản vẽ PDF, DXF, mô hình IFC bằng MCP boc-khoi-luong, ra bảng khối lượng Excel chuẩn Việt Nam (STT, mã hiệu, tên công tác, đơn vị, diễn giải, khối lượng). Dùng khi người dùng nói "bóc khối lượng", "đo bản vẽ", "tính diện tích sàn, chiều dài tường trên PDF", "lập bảng khối lượng", "xuất Excel khối lượng", "đếm cột, cửa trên bản vẽ".
+description: Bóc khối lượng xây dựng từ bản vẽ PDF, DXF, mô hình IFC bằng MCP boc-khoi-luong, ra bảng khối lượng Excel chuẩn Việt Nam (STT, mã hiệu, tên công tác, đơn vị, diễn giải, khối lượng). Dùng khi người dùng nói "bóc khối lượng", "đo bản vẽ", "tính diện tích sàn, chiều dài tường trên PDF", "tính theo kích thước ghi trên bản vẽ", "lập bảng khối lượng", "xuất Excel khối lượng", "đếm cột, cửa trên bản vẽ".
 ---
 
 # Bóc khối lượng với MCP boc-khoi-luong
@@ -10,11 +10,13 @@ Skill này hướng dẫn Claude dùng các công cụ của MCP `boc-khoi-luong
 ## Nguyên tắc không được bỏ
 
 1. **AI chọn việc, code tính.** Claude chọn bản vẽ, vị trí đo, hạng mục. Mọi chiều dài, diện tích, thể tích, tổng cộng, đổi đơn vị lấy từ kết quả công cụ (`khoi_luong`, `hien_thi`). Không tự nhẩm, không tự cộng, không làm tròn lại.
-2. **Tỷ lệ trước, đo sau.** Trang chưa hiệu chỉnh tỷ lệ thì chưa có số. Hiệu chỉnh bằng hai điểm của một kích thước ghi trên bản vẽ. Chi tiết phóng to (1:20, 1:10) có tỷ lệ riêng.
-3. **Không bịa mã hiệu, đơn giá, hao hụt.** Mã hiệu do người dùng cung cấp (tệp `ma-cong-tac-mau.csv` trong dự án là mẫu để họ tự điền). Chỗ thiếu ghi `[Chờ bổ sung]`. Có thể gọi `goi_y_ma_hieu` (Thông tư 38/2026/TT-BXD) để đưa vài mã cho người dùng chọn; tên không ra kết quả thì thử lại bằng tên ngắn theo cách gọi của định mức; chỉ `sua_hang_muc` khi họ đã chốt mã.
-4. **Ghi xong đọc lại.** Sau mỗi lần thêm phép đo, gọi `xem_trang` có lớp phủ hoặc `liet_ke_phep_do` để kiểm.
-5. **Xóa phải hỏi.** `xoa_phep_do` mặc định xem trước; chỉ `xac_nhan=true` khi người dùng đồng ý rõ.
-6. **Mặc định làm ngầm.** Không gọi `mo_giao_dien_do` khi người dùng chưa yêu cầu. Không chắc vị trí thì phóng to bằng `xem_trang` (`vung`), vẫn chưa rõ thì hỏi trong chat; có thể nhắc rằng họ được nói "mở giao diện đo" để tự xem.
+2. **Kích thước ghi trước, đo điểm sau.** Bản vẽ có ghi kích thước thì tính theo số ghi bằng `them_phep_do_kich_thuoc`; đo điểm trên trang để đối chiếu. Chỉ dùng số đo điểm (`them_phep_do`) ở chỗ không ghi kích thước và nêu rõ trong `ghi_chu`.
+3. **Thiếu số thì hỏi.** Bản vẽ không ghi chiều dày tường, chiều cao tầng... thì hỏi người dùng trong chat. Không đoán, không lấy số quen dùng.
+4. **Tỷ lệ trước, đo điểm sau.** Trang chưa hiệu chỉnh tỷ lệ thì chưa có số đo điểm. Hiệu chỉnh bằng hai điểm của một kích thước ghi trên bản vẽ. Chi tiết phóng to (1:20, 1:10) có tỷ lệ riêng.
+5. **Không bịa mã hiệu, đơn giá, hao hụt.** Mã hiệu do người dùng cung cấp (tệp `ma-cong-tac-mau.csv` trong dự án là mẫu để họ tự điền). Chỗ thiếu ghi `[Chờ bổ sung]`. Có thể gọi `goi_y_ma_hieu` (Thông tư 38/2026/TT-BXD) để đưa vài mã cho người dùng chọn; tên không ra kết quả thì thử lại bằng tên ngắn theo cách gọi của định mức; chỉ `sua_hang_muc` khi họ đã chốt mã.
+6. **Ghi xong đọc lại.** Sau mỗi lần thêm phép đo, gọi `xem_trang` có lớp phủ hoặc `liet_ke_phep_do` để kiểm.
+7. **Xóa phải hỏi.** `xoa_phep_do` mặc định xem trước; chỉ `xac_nhan=true` khi người dùng đồng ý rõ.
+8. **Mặc định làm ngầm.** Không gọi `mo_giao_dien_do` khi người dùng chưa yêu cầu. Không chắc vị trí thì phóng to bằng `xem_trang` (`vung`), vẫn chưa rõ thì hỏi trong chat; có thể nhắc rằng họ được nói "mở giao diện đo" để tự xem.
 
 ## Việc nhiều bước từ DXF, IFC: viết một kịch bản
 
@@ -41,7 +43,7 @@ Chạy: `uvx --from git+https://github.com/andyluu98/vn-boc-khoi-luong boc-khoi-
 - Tùy chọn mỗi mục: `he_so`, `nhom`, `ma_hieu`, `ghi_chu`, `layer` (lọc block). IFC: chỉ số `the_tich`, `dien_tich`, `dai`, `so_luong`, đối tượng là loại (`"IfcSlab"`), thêm `tang`, `vat_lieu`.
 - Có mục lỗi thì không ghi mục nào. Sửa rồi chạy lại; số đã ghi không bị cộng trùng.
 - Không gõ số khối lượng vào kịch bản, không sửa `du-an.json`. Xóa phép đo, duyệt đề xuất vẫn dùng công cụ MCP và phải hỏi người dùng.
-- Bản vẽ PDF: vẫn theo quy trình dưới, vì cần xem ảnh từng bước.
+- Bản vẽ PDF: theo quy trình dưới, vì cần xem ảnh từng bước. Đã đọc xong kích thước của nhiều phòng thì ghi một lượt: `da.theo_kich_thuoc("bv1", 1, "Phòng khách", "(5050 - 220) x (6750 - 220)", "m2", hm, [{"ghi": "5050"}, {"ghi": "6750"}, {"ghi": "220", "nguon": "nguoi_dung"}], doi_chieu={"diem": [...]})`, với `hm = da.hang_muc("Lát nền", "m2")`.
 
 ## Quy trình chuẩn
 
@@ -51,10 +53,29 @@ tao_du_an (hoặc mo_du_an)
 them_ban_ve  ->  thong_tin_ban_ve  ->  doc_chu_trang(tu_khoa = kích thước, "1:100")
 hieu_chinh_ty_le (cach=hai_diem, hai đầu đường kích thước, khoang_cach_m)
 them_hang_muc (tên công tác, đơn vị; mã hiệu nếu người dùng đưa)
-them_phep_do  ->  xem_trang (kiểm lớp phủ)
+them_phep_do_kich_thuoc (chỗ có ghi kích thước, kèm doi_chieu_diem)
+them_phep_do (chỗ không ghi kích thước)  ->  xem_trang (kiểm lớp phủ)
 tong_hop_khoi_luong  ->  kiem_tra_du_an  ->  báo lỗi, cảnh báo cho người dùng
 xuat_excel  ->  báo đường dẫn tệp
 ```
+
+## Tính theo kích thước ghi
+
+1. Đọc số: `doc_chu_trang` (`tu_khoa`) cho PDF có lớp chữ, `xem_trang` (`vung`) để biết số đó thuộc đường kích thước nào: tim trục, mép tường hay thông thủy.
+2. Đủ số chưa: kích thước theo tim trục cần thêm chiều dày tường. Không thấy trên bản vẽ thì hỏi người dùng, chờ trả lời rồi mới tính.
+3. Gọi `them_phep_do_kich_thuoc`: chép nguyên số ghi vào `bieu_thuc`, không tính trước. Liệt kê đủ số đã dùng trong `kich_thuoc`.
+4. Kèm `doi_chieu_diem` khi trang đã có tỷ lệ: đa giác đúng hình của biểu thức (mép trong nếu biểu thức đã trừ tường).
+5. `trang_thai = lech`: đọc lại số, xem lại điểm và tỷ lệ. Vẫn lệch thì báo người dùng cả hai số, không tự chọn. Không nới `nguong_lech` khi người dùng chưa đồng ý.
+
+| Việc | `bieu_thuc` | `don_vi_ket_qua` | Thêm |
+|---|---|---|---|
+| Lát nền theo tim trục, trừ tường | `(5050 - 220) x (6750 - 220)` | `m2` | |
+| Phòng chữ L | `5050 x 6750 - 1200 x 2400` | `m2` | |
+| Xây tường | `2 lần x (10000 + 6000)` | `m3` | `chieu_cao`, `day`, `tru` |
+| Bê tông cột | `220 x 220` | `m3` | `chieu_cao`, `so_luong` |
+| Đếm theo lưới | `3 x 4` | `cái` | |
+
+Biểu thức dùng mm; `chieu_cao`, `day`, `tru` dùng mét. Phép đo có sẵn dùng làm `doi_chieu_phep_do` thì không để cùng hạng mục, tránh cộng hai lần.
 
 ## Bóc tự động (PDF xuất từ CAD)
 
@@ -79,15 +100,16 @@ duyet_de_xuat / bo_de_xuat              chỉ xac_nhan=true khi người dùng �
 
 ## Bản vẽ scan (chỉ có ảnh)
 
-Các công cụ tự động không đọc được bản scan. Claude tự nhìn ảnh và đo ngầm:
+Các công cụ tự động không đọc được bản scan. Claude tự nhìn ảnh, tính ngầm theo kích thước ghi:
 
-1. `xem_trang` cả trang để biết bố cục và hệ số đổi tọa độ, rồi phóng to từng vùng bằng `vung` để đọc kích thước, lấy điểm.
-2. `hieu_chinh_ty_le` hai điểm theo kích thước ghi **dài nhất** trên trang.
-3. Đo thử một kích thước ghi khác. Lệch quá 1% thì chọn lại điểm; vẫn lệch thì báo người dùng, không đo tiếp.
-4. `them_phep_do` theo từng mép tường, `xem_trang` có lớp phủ để kiểm hình nằm đúng chỗ.
-5. Báo rõ số nào đo từ bản scan và chữ nào mờ, không chắc. Không đoán kích thước đọc không rõ: hỏi người dùng.
+1. `xem_trang` cả trang để biết bố cục và hệ số đổi tọa độ, rồi phóng to từng vùng bằng `vung` để đọc kích thước.
+2. `them_phep_do_kich_thuoc` cho những chỗ có ghi kích thước.
+3. Để đối chiếu và đo chỗ không ghi: `hieu_chinh_ty_le` hai điểm theo kích thước ghi **dài nhất** trên trang.
+4. Đo thử một kích thước ghi khác. Lệch quá 2% thì chọn lại điểm; vẫn lệch thì báo người dùng, không đo tiếp.
+5. Lấy điểm theo từng mép tường, `xem_trang` có lớp phủ để kiểm hình nằm đúng chỗ.
+6. Báo rõ số nào lấy từ bản scan và chữ nào mờ, không chắc. Không đoán kích thước đọc không rõ: hỏi người dùng.
 
-## Chọn loại phép đo
+## Chọn loại phép đo bằng điểm
 
 | Công tác | Đơn vị | Loại phép đo | Ghi chú |
 |---|---|---|---|

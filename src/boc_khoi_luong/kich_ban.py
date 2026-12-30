@@ -158,6 +158,37 @@ class DuAn:
                                 nguon="kich_ban")
         print(f"{kq['id']}: {kq.get('hien_thi')}")
 
+    def theo_kich_thuoc(self, ban_ve: str, trang: int, ten: str, bieu_thuc: str, don_vi_ket_qua: str, hang_muc: str,
+                        kich_thuoc: list, **tuy_chon: Any) -> None:
+        """Thêm số tính từ kích thước ghi trên bản vẽ PDF, ví dụ bieu_thuc="(5050 - 220) x (6750 - 220)".
+
+        ten: tên riêng của từng chỗ (phòng, trục), dùng để nhận ra số đã có khi chạy lại kịch bản.
+        kich_thuoc: các số đã đọc, [{"ghi": "5050", "mo_ta": "trục 1-2"}, {"ghi": "220", "nguon": "nguoi_dung"}].
+        Tùy chọn: don_vi_ghi ("mm", "m"), chieu_cao, day, tru, so_luong, he_so, ghi_chu,
+        doi_chieu ({"diem": [[x, y], ...]} hoặc {"phep_do": "pd3"}, thêm "nguong_phan_tram" nếu cần).
+        """
+        if not str(ten or "").strip():
+            raise ValueError("Cần ten riêng cho từng số tính theo kích thước ghi.")
+        la = set(tuy_chon) - {"don_vi_ghi", "chieu_cao", "day", "tru", "so_luong", "he_so", "ghi_chu", "doi_chieu"}
+        if la:
+            raise ValueError(f"tùy chọn không có: {', '.join(sorted(la))}")
+        data = self._doc()
+        moi = dict(ban_ve=du_an.tim_ban_ve(data, ban_ve)["id"], trang=trang, loai="kich_thuoc", ten=ten.strip(),
+                   bieu_thuc=bieu_thuc, don_vi_ket_qua=don_vi_ket_qua,
+                   kich_thuoc=du_an.kich_thuoc.kiem_danh_sach(kich_thuoc, tuy_chon.get("don_vi_ghi", "mm")),
+                   hang_muc=du_an.tim_hang_muc(data, hang_muc)["id"], **tuy_chon)
+        for p in data["phep_do"]:
+            if p["loai"] == "kich_thuoc" and all(p[k] == moi[k] for k in ("ban_ve", "trang", "ten", "hang_muc")):
+                cu, thu = du_an.ket_qua_phep_do(data, p), do_luong.tinh_phep_do(moi, None)
+                if (cu["khoi_luong"], cu["dien_giai"]) == (thu["gia_tri"], thu["dien_giai"]):
+                    print(f"{p['id']}: đã có, không cộng trùng")
+                else:
+                    print(f"CHƯA GHI {ten}: đã có {p['id']} cùng tên nhưng khác số ({cu['hien_thi']}). "
+                          "Hỏi người dùng rồi sửa phép đo đó, hoặc đặt tên khác.")
+                return
+        kq = du_an.them_phep_do(self.thu_muc, moi, nguon="kich_ban")
+        print(f"{kq['id']}: {kq['dien_giai']} | {kq['ket_qua_doi_chieu']['noi_dung']}")
+
     def bao_cao(self) -> dict[str, Any]:
         """In khối lượng theo hạng mục và mọi lỗi, cảnh báo của dự án."""
         data = self._doc()

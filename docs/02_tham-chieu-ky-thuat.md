@@ -16,7 +16,8 @@
 | `xem_trang` | Ảnh trang hoặc một vùng, kèm lớp phủ các phép đo | Không |
 | `hieu_chinh_ty_le` | Tỷ lệ bằng hai điểm và khoảng cách thật, hoặc tỷ lệ 1:N | Có |
 | `them_hang_muc`, `sua_hang_muc` | Dòng công tác: tên, đơn vị, mã hiệu (người dùng cung cấp), nhóm | Có |
-| `them_phep_do` | Đo dài, diện tích, thể tích, đếm; trả khối lượng do code tính | Có |
+| `them_phep_do_kich_thuoc` | Tính từ kích thước ghi trên bản vẽ bằng một biểu thức; lưu nguồn từng số, đối chiếu với số đo | Có |
+| `them_phep_do` | Đo bằng điểm: dài, diện tích, thể tích, đếm; trả khối lượng do code tính | Có |
 | `sua_phep_do` | Sửa phép đo; trả số mới và số trước khi sửa | Có |
 | `xoa_phep_do` | Mặc định chỉ xem trước; xóa thật khi `xac_nhan=true` | Có (sau khi xác nhận) |
 | `liet_ke_phep_do` | Phép đo kèm khối lượng, lọc theo bản vẽ, trang, hạng mục | Không |
@@ -47,8 +48,28 @@
 | `dien_tich` | m2 | `lo_mo` (đa giác trừ), `tru` (trừ theo kích thước) |
 | `the_tich` | m3 | `chieu_cao` bắt buộc; `lo_mo`, `tru` như diện tích |
 | `dem` | cái | không cần tỷ lệ |
+| `kich_thuoc` | m, m2, m3, cái | tạo bằng `them_phep_do_kich_thuoc`; không cần tỷ lệ, trừ khi đối chiếu |
 
 Mọi loại có `he_so` (ví dụ 2 cho trát hai mặt, số tầng giống nhau). Đơn vị hạng mục `100m2`, `100m3` được code tự chia 100. Hạng mục tính `kg`, `tấn` không cộng được từ phép đo hình học (thép lấy từ bảng thống kê thép).
+
+### Phép đo theo kích thước ghi
+
+```text
+them_phep_do_kich_thuoc(ban_ve="bv1", trang=1, ten="Phòng khách", hang_muc="hm3",
+  bieu_thuc="(5050 - 220) x (6750 - 220)", don_vi_ket_qua="m2",
+  kich_thuoc=[{"ghi": "5050", "mo_ta": "trục 1-2", "vi_tri": [820, 1410]}, {"ghi": "6750", "mo_ta": "trục A-B"},
+              {"ghi": "220", "mo_ta": "dày tường", "nguon": "nguoi_dung"}],
+  doi_chieu_diem=[[...], [...], [...], [...]])
+-> (5,05 - 0,22) x (6,75 - 0,22) = 31,54 m2
+```
+
+- **Biểu thức:** chỉ nhận số, `mm`, `cm`, `m`, `lần`, các dấu `+ - x /` và ngoặc tròn; được tách bằng bộ đọc riêng, không dùng `eval`. Phép chia chỉ nhận số chia là số lần. Số lần nhân viết kèm chữ "lần": `2 lần x (4280 + 5780)`.
+- **Kiểm thứ nguyên:** không cộng chiều dài với diện tích; kết quả phải đúng `don_vi_ket_qua`. Phần trong ngoặc bằng 0 hoặc âm bị từ chối.
+- **Tùy chọn:** `chieu_cao`, `day`, `tru` tính bằng mét như `them_phep_do`; `so_luong`, `he_so`. Thứ tự tính: dài x cao, trừ lỗ mở, x dày, x số lượng, x hệ số.
+- **Nguồn:** mọi kích thước trong biểu thức, `chieu_cao`, `day` phải có trong `kich_thuoc`, với `nguon` là `ban_ve` hoặc `nguoi_dung`. Kích thước đọc ở tờ khác ghi thêm `ban_ve`, `trang`.
+- **Đối chiếu:** `doi_chieu_diem` hoặc `doi_chieu_phep_do` (cùng trang). Chương trình so phần hình của biểu thức (m, m2 hoặc số đếm, chưa tính cao, dày, trừ, hệ số) với số đo theo tỷ lệ trang. `nguong_lech` mặc định 1%, bản scan 2%; số đếm phải bằng nhau.
+- **Kiểm tra dự án:** `doi_chieu_lech`, `doi_chieu_khong_tinh_duoc` là cảnh báo; `chua_doi_chieu` là nhắc; `cong_trung_doi_chieu` là lỗi khi phép đo dùng để đối chiếu nằm cùng hạng mục nên bị cộng hai lần.
+- **Kịch bản:** `da.theo_kich_thuoc(ban_ve, trang, ten, bieu_thuc, don_vi_ket_qua, hang_muc, kich_thuoc, ...)`; chạy lại không cộng trùng theo tên.
 
 ## 2. Skill tiếng Việt
 
@@ -82,6 +103,7 @@ Các skill DDC đã được dịch và điều chỉnh: bỏ đơn vị Mỹ, h
 
 - `phien_ban_schema` (hiện là 1): bản mới hơn của chương trình mở được tệp cũ; tệp từ bản mới hơn thì báo cập nhật.
 - Mỗi lần ghi: khóa tệp, đọc bản mới nhất, ghi tệp tạm rồi đổi tên (không bao giờ để tệp ghi dở), tăng `ban_sua`, thêm một dòng `lich_su` (ai: `mcp` hay `web`, việc gì, lúc nào).
+- Phép đo loại `kich_thuoc` có từ bản 0.4.0. Tệp cũ mở bình thường; bản cũ hơn 0.4.0 không tính được loại phép đo này.
 - Phép đo bị xóa được giữ nguyên trong mục `da_xoa`.
 - Dự án mẫu dựng sẵn: [`vi-du/nha-mau/`](../vi-du/nha-mau) (bản vẽ mẫu tự tạo bằng code, không phải công trình thật; mã hiệu để trống).
 
@@ -94,8 +116,8 @@ Tên `NN_bang-khoi-luong-<ten-du-an>.xlsx`, số tăng dần, **không ghi đè*
 | `BangKhoiLuong` | Mỗi hạng mục một dòng in đậm: Khối lượng = `SUM` các dòng chi tiết bên dưới; mỗi phép đo một dòng diễn giải (cách tính, trừ, hệ số) và nguồn (bản vẽ, trang, mã phép đo). Mã hiệu trống và Đơn giá ghi `[Chờ bổ sung]` (ô tô vàng); Thành tiền là công thức, tự ra số khi điền đơn giá |
 | `TongHop` | Một dòng mỗi hạng mục, tham chiếu sang `BangKhoiLuong`; dòng tổng thành tiền |
 | `Dự toán` | Chỉ khi `xuat_excel` có `bang_don_gia` (tệp .xlsx, .csv đơn giá do bạn cung cấp: mã hiệu, tên, đơn vị, VL, NC, M). Khối lượng là công thức trỏ sang `TongHop`; thành tiền là công thức; hạng mục không có giá ghi `[Chờ bổ sung]`. Không tự thêm thuế, chi phí chung, hao hụt |
-| `Nguon` | Dự án, thời điểm xuất, tỷ lệ và cách hiệu chỉnh từng trang, kết quả kiểm tra, lưu ý |
-| `ThuyetMinh` | Loại khối lượng, căn cứ, phương pháp, truy xuất, phạm vi tránh trùng lặp; trình bày theo Hướng dẫn kèm Quyết định 1041/QĐ-BXD. Phần kỹ sư phải ghi được tô vàng |
+| `Nguon` | Dự án, thời điểm xuất, tỷ lệ và cách hiệu chỉnh từng trang, biểu thức và nơi đọc từng kích thước ghi, kết quả kiểm tra, lưu ý |
+| `ThuyetMinh` | Loại khối lượng, căn cứ, phương pháp, đối chiếu kích thước ghi, truy xuất, phạm vi tránh trùng lặp; trình bày theo Hướng dẫn kèm Quyết định 1041/QĐ-BXD. Phần kỹ sư phải ghi được tô vàng |
 
 Khối lượng tính trên số đầy đủ; Excel chỉ định dạng 3 chữ số thập phân khi hiển thị. Chữ người dùng nhập không bao giờ bị hiểu thành công thức.
 
@@ -119,7 +141,7 @@ uv run pytest
 
 | Thư mục, tệp | Nội dung |
 |---|---|
-| `src/boc_khoi_luong/server.py` | MCP server, 33 công cụ, lệnh dòng lệnh |
+| `src/boc_khoi_luong/server.py` | MCP server, 34 công cụ, lệnh dòng lệnh |
 | `src/boc_khoi_luong/kich_ban.py`, `nguon_tep.py` | Kịch bản bóc nhiều hạng mục trong một lượt; lấy số từ DXF, IFC |
 | `src/boc_khoi_luong/ma_hieu.py`, `scripts/tach_ma_hieu.py` | Gợi ý mã hiệu; tách danh mục mã từ PDF Thông tư 38 |
 | `src/boc_khoi_luong/net_ve.py` | Đọc nét vẽ PDF (pdfplumber): đoạn thẳng, đường cong, vùng tô, chữ; raster nét vẽ |
@@ -130,6 +152,7 @@ uv run pytest
 | `src/boc_khoi_luong/du_toan.py` | Đọc bảng đơn giá người dùng cung cấp, ghép vào hạng mục |
 | `src/boc_khoi_luong/du_an.py` | Thư mục dự án, `du-an.json`, khóa tệp, ghi an toàn, sao lưu |
 | `src/boc_khoi_luong/do_luong.py` | Hình học: dài, diện tích (công thức Gauss), đa giác tự cắt, tỷ lệ, đơn vị, làm tròn |
+| `src/boc_khoi_luong/kich_thuoc.py` | Đọc biểu thức kích thước ghi, kiểm nguồn, đối chiếu với số đo |
 | `src/boc_khoi_luong/pdf.py` | pypdfium2: trang, khổ giấy, chữ, vị trí từ khóa, ảnh PNG |
 | `src/boc_khoi_luong/dxf.py` | ezdxf: chiều dài, diện tích (cả đoạn cong bulge), block theo layer |
 | `src/boc_khoi_luong/ifc.py` | IfcOpenShell: khối lượng từ Qto theo loại, tầng, vật liệu |
@@ -139,7 +162,7 @@ uv run pytest
 | `src/boc_khoi_luong/vi_du.py` | Vẽ PDF mặt bằng mẫu bằng code, tạo dự án mẫu |
 | `skills/` | 9 skill tiếng Việt |
 | `vi-du/nha-mau/` | Dự án mẫu dựng sẵn |
-| `tests/` | 210 phép thử; `tests/ban_ve_mau.py` vẽ bộ bản vẽ mẫu 4 trang có đáp án cho bóc tự động; hình học có ca tính tay, schema dự án, PDF, DXF, IFC (bỏ qua nếu thiếu IfcOpenShell), Excel đọc lại công thức, gọi công cụ MCP, máy chủ web cổng tạm |
+| `tests/` | 355 phép thử; `tests/ban_ve_mau.py` vẽ bộ bản vẽ mẫu 4 trang có đáp án cho bóc tự động; hình học có ca tính tay, schema dự án, PDF, DXF, IFC (bỏ qua nếu thiếu IfcOpenShell), Excel đọc lại công thức, gọi công cụ MCP, máy chủ web cổng tạm |
 
 ## 6. Nguồn tham khảo và giấy phép
 

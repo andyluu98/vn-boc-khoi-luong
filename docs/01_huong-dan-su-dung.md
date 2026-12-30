@@ -30,9 +30,10 @@ Thêm các hạng mục theo tệp ma-cong-tac-mau.csv tôi đã điền: bê t�
 trát tường trong (m2), lát nền 600x600 (m2). Nhóm theo Khung và Hoàn thiện.
 ```
 
-**Bước 4. Đo.** Hai cách, dùng kết hợp:
+**Bước 4. Tính khối lượng.** Ưu tiên kích thước ghi trên bản vẽ; đo trên trang để đối chiếu hoặc khi không có kích thước ghi:
 
-- Nhờ Claude đo những gì rõ ràng: *"Đo diện tích sàn theo mép ngoài tường bao, dày 0,12 m, gắn hạng mục bê tông sàn. Đo xong xem lại ảnh để kiểm."*
+- Tính theo kích thước ghi: *"Tính diện tích lát nền phòng khách theo kích thước ghi trên bản vẽ, tường dày 220, đối chiếu với số đo trên trang."* Kết quả có dạng `(5,05 - 0,22) x (6,75 - 0,22) = 31,54 m2`.
+- Nhờ Claude đo những chỗ không ghi kích thước: *"Đo diện tích sàn theo mép ngoài tường bao, dày 0,12 m, gắn hạng mục bê tông sàn. Đo xong xem lại ảnh để kiểm."*
 - Tự đo trên giao diện những chỗ cần mắt người: *"Mở giao diện đo cho dự án này."* Claude trả đường dẫn `http://127.0.0.1:...`, mở bằng trình duyệt, chọn hạng mục bên trái, vẽ.
 
 **Bước 5. Tổng hợp và kiểm tra.**
@@ -55,6 +56,19 @@ Mở tệp Excel, điền **mã hiệu** (cột B) và **đơn giá** (cột G, 
 Đọc D:\DuAn\NhaPho\KC-01.dxf, cho tôi danh sách layer và số block. Đếm block COT-220 rồi so với số cột tôi đã đếm trên PDF.
 ```
 
+### Tính theo kích thước ghi: các điểm cần biết
+
+| Nội dung | Quy định |
+|---|---|
+| Đơn vị | Số không ghi đơn vị được hiểu là mm, hoặc mét khi khai báo. Số nhỏ hơn 50 mm hoặc có phần thập phân phải ghi rõ đơn vị |
+| Cách viết số | Dấu phẩy là phần thập phân, dấu chấm là phần nghìn. Số hiểu được hai cách, ví dụ `6,750` khi đơn vị là mm, bị từ chối |
+| Nguồn từng số | Đọc trên bản vẽ (tờ, trang, vị trí) hoặc do người dùng cho biết. Số chưa có nguồn thì chương trình không tính |
+| Thiếu kích thước | Claude hỏi trong hội thoại, ví dụ chiều dày tường hoặc chiều cao tầng |
+| Đối chiếu | So với số đo trên trang. Ngưỡng 1%, bản scan 2%, có thể thay đổi theo yêu cầu. Lệch quá ngưỡng thì cảnh báo và nêu cả hai số |
+| Không đối chiếu | Phép đo được ghi "Chưa đối chiếu" ở kết quả kiểm tra và trong Excel |
+
+Khi lệch, bảng khối lượng vẫn ghi số theo kích thước ghi kèm nhãn "Cần xác nhận lại" cho đến khi kỹ sư quyết định.
+
 ## 2. Câu lệnh mẫu cho Claude
 
 1. *"Trong bản vẽ KT-01 trang 2, tìm tất cả ký hiệu D1, D2, S1 và đếm từng loại. Gắn vào hạng mục cửa đi, cửa sổ."*
@@ -71,6 +85,7 @@ Mở tệp Excel, điền **mã hiệu** (cột B) và **đơn giá** (cột G, 
 12. *"Gợi ý mã hiệu theo Thông tư 38 cho các hạng mục đang trống, liệt kê để tôi chọn, chưa điền."*
 13. *"Đọc file KT-01.dxf, bóc 10 hạng mục theo layer tôi chốt rồi xuất Excel trong một lượt."*
 14. *"Xuất Excel kèm sheet dự toán theo bảng đơn giá D:\DuAn\don-gia-2026.xlsx."*
+15. *"Tính diện tích các phòng tầng 1 theo kích thước ghi, đối chiếu từng phòng với số đo. Phòng nào lệch hoặc thiếu kích thước thì báo tôi."*
 
 ## 3. Giao diện đo
 
@@ -95,6 +110,8 @@ Công cụ mặc định chạy ngầm; giao diện chỉ mở khi có yêu cầ
 
 Phím chung: lăn chuột để phóng to, thu nhỏ; giữ **Shift** để vẽ ngang, dọc; **Backspace** xóa điểm cuối; **Esc** hủy nét đang vẽ; **0** vừa khung; giữ **Space** và kéo để di chuyển khi đang vẽ.
 
+Phép đo theo kích thước ghi không có hình vẽ trên trang: giao diện liệt kê biểu thức, nguồn từng số và kết quả đối chiếu; cho sửa tên, hạng mục, hệ số, ghi chú. Biểu thức được sửa qua Claude.
+
 Số "tạm tính" khi đang vẽ chỉ để xem trước; số chính thức do chương trình tính khi lưu. Giao diện chạy offline, không tải thư viện từ Internet.
 
 ## 4. Bóc tự động
@@ -118,7 +135,7 @@ Kiểm thử trên bộ bản vẽ mẫu có đáp án (`tests/ban_ve_mau.py`): 
 
 **Giới hạn cần biết:**
 
-- Bản scan (chỉ có ảnh): các chức năng trong bảng trên không áp dụng. Claude nhìn ảnh trang, lấy điểm theo kích thước ghi và chương trình tính khối lượng; kỹ sư cần đối chiếu, hoặc tự đo trên giao diện.
+- Bản scan (chỉ có ảnh): các chức năng trong bảng trên không áp dụng. Claude đọc kích thước ghi từ ảnh trang, chương trình tính khối lượng và đối chiếu với số đo; kỹ sư cần kiểm tra lại các số đã đọc.
 - Nét tường được chọn theo độ dày nét. PDF xuất mọi nét cùng độ dày thì phòng có thể vỡ vụn (có cảnh báo).
 - Ký hiệu chỉ xét xoay bội số 90 độ, cỡ lệch mẫu trong khoảng 0,85 đến 1,18 lần. Chú thích vẽ to hơn ký hiệu trên mặt bằng thì dùng "Đếm giống mẫu".
 - Cửa chỉ nhận dạng cửa đi có vẽ cung mở. Cửa trượt, cửa không vẽ cung phải đếm tay hoặc đối chiếu bảng thống kê.
