@@ -162,7 +162,7 @@ uv run pytest
 | `src/boc_khoi_luong/vi_du.py` | Vẽ PDF mặt bằng mẫu bằng code, tạo dự án mẫu |
 | `skills/` | 9 skill tiếng Việt |
 | `vi-du/nha-mau/` | Dự án mẫu dựng sẵn |
-| `tests/` | 355 phép thử; `tests/ban_ve_mau.py` vẽ bộ bản vẽ mẫu 4 trang có đáp án cho bóc tự động; hình học có ca tính tay, schema dự án, PDF, DXF, IFC (bỏ qua nếu thiếu IfcOpenShell), Excel đọc lại công thức, gọi công cụ MCP, máy chủ web cổng tạm |
+| `tests/` | 356 phép thử; `tests/ban_ve_mau.py` vẽ bộ bản vẽ mẫu 4 trang có đáp án cho bóc tự động; hình học có ca tính tay, schema dự án, PDF, DXF, IFC (bỏ qua nếu thiếu IfcOpenShell), Excel đọc lại công thức, gọi công cụ MCP, máy chủ web cổng tạm |
 
 ## 6. Nguồn tham khảo và giấy phép
 

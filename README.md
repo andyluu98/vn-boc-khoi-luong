@@ -202,7 +202,7 @@ Xem đầy đủ quy trình và câu lệnh tại [Hướng dẫn sử dụng](d
 
 ## Phạm vi và giới hạn
 
-- **Trạng thái:** bản thử nghiệm 0.4.0, đã qua 355 bài kiểm thử tự động trên bộ bản vẽ mẫu có đáp án.
+- **Trạng thái:** bản thử nghiệm 0.4.0, đã qua 356 bài kiểm thử tự động trên bộ bản vẽ mẫu có đáp án.
 - **Giao diện đo:** công cụ mặc định chạy ngầm, giao diện chỉ mở khi người dùng yêu cầu.
 - **Kích thước ghi:** chương trình không tự xác nhận số do Claude đọc; việc đối chiếu với số đo giúp phát hiện số đọc sai.
 - **Bản vẽ scan:** Claude đọc kích thước ghi từ ảnh trang; kỹ sư cần đối chiếu kết quả.

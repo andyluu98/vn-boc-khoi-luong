@@ -309,3 +309,10 @@ def test_giao_dien(du_an_mau):
         may.server_close()
     js = (giao_dien.thu_muc_web() / "app.js").read_text(encoding="utf-8")
     assert 'kich_thuoc: "Kích thước ghi"' in js and "if (!coHinh(p)) continue;" in js
+
+
+def test_so_qua_dai_bao_ro():
+    from boc_khoi_luong import do_luong, kich_thuoc
+
+    with pytest.raises(do_luong.LoiDoLuong, match="dài bất thường"):
+        kich_thuoc.tinh_bieu_thuc("9" * 180 + " x 5050")

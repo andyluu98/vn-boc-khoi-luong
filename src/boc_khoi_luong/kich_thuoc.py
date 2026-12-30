@@ -36,6 +36,8 @@ _SO = re.compile(r"([0-9]+(?:[.,][0-9]+)*)(?:\s*(mm|cm|m|lần|lan|cái|cai)(?=$
 
 def _gia_tri_so(chu: str, don_vi: str) -> Fraction:
     """Đọc số viết kiểu Việt Nam. Chỗ hiểu được hai cách (6.750 m, 6,750 mm) thì báo lỗi, không đoán."""
+    if len(chu) > 12:
+        raise LoiDoLuong(f"Số '{chu[:12]}...' dài bất thường. Kiểm tra lại kích thước đã đọc.")
     if re.fullmatch(r"[0-9]+", chu):
         return Fraction(chu)
     if don_vi == "lần":
